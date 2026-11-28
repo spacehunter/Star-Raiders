@@ -192,14 +192,24 @@ export function shieldExplosionProgram(): Program {
   return out;
 }
 
-/** Starship explosion (our ship destroyed): 1 s of random-pitch noise and tone, TICK by TICK. */
+/**
+ * Starship explosion (our ship destroyed). R: GAMELOOP step 27 plays the SHIELD EXPLOSION noise
+ * pattern and sets NOISEHITLIFE to 64; for those 64 TICKs SOUND stores a random AUDF3 and flips
+ * AUDC3's noise/tone bit at random (L8234). So: the shield explosion's channels with a third
+ * channel of random pitch, noise or tone, over 64 TICKs.
+ */
+export const STARSHIP_EXPLOSION_TICKS = 64;
+
 export function starshipExplosionProgram(randomByte: () => number): Program {
-  const n = 60;
+  const shield = shieldExplosionProgram();
+  const n = STARSHIP_EXPLOSION_TICKS;
   const out: Tick[] = [];
+  let dist = DIST_NOISE;
   for (let t = 0; t < n; t++) {
     const k = t / (n - 1);
     const vol = 15 - 11 * k;
-    out.push([reg(randomByte(), t & 1 ? DIST_PURE : DIST_NOISE, vol), reg(0x80 | randomByte(), DIST_NOISE, vol)]);
+    if (randomByte() & 0x20) dist = dist === DIST_NOISE ? DIST_PURE : DIST_NOISE;
+    out.push([reg(randomByte(), dist, vol), ...(shield[t] ?? [OFF, OFF])]);
   }
   return out;
 }

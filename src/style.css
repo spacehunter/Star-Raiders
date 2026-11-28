@@ -98,7 +98,7 @@ canvas {
 .pixel-btn:hover,
 .pixel-btn:active {
   background: #2a52c4;
-  border-color: #c8ffe8;
+  border-color: #a4e2ff;
 }
 
 /*
@@ -185,7 +185,7 @@ canvas {
 .tc-btn.down,
 .tc-speed.on {
   background: #2a52c4;
-  border-color: #c8ffe8;
+  border-color: #a4e2ff;
 }
 
 .tc-speed {
@@ -220,14 +220,14 @@ canvas {
 }
 
 .tc-stick.down {
-  border-color: #c8ffe8;
+  border-color: #a4e2ff;
 }
 
 .tc-knob {
   position: absolute;
   border-radius: 50%;
   background: rgba(60, 168, 132, 0.85);
-  border: 2px solid #c8ffe8;
+  border: 2px solid #a4e2ff;
   pointer-events: none;
 }
 

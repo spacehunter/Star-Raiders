@@ -188,6 +188,16 @@ export interface Explosion {
   fragments: Fragment[];
 }
 
+/**
+ * R: FLUSHGAMELOOP (L8858) — once the explosion's life is under 24 loops, MAXSPCOBJIND drops by
+ * one fragment a loop, so the explosion thins out toward its end (the last-indexed go first).
+ */
+export function visibleFragments(e: Explosion | null): readonly Fragment[] {
+  if (!e) return [];
+  const gone = Math.max(0, 23 - e.life);
+  return gone ? e.fragments.slice(0, Math.max(0, e.fragments.length - gone)) : e.fragments;
+}
+
 export interface ZylonLoopInput {
   /** Stick as the ship turns this loop (centred in the chart, hyperwarp or docking). */
   turn: Stick;
@@ -510,6 +520,24 @@ export class ZylonSim {
     if (!inp.starbaseSector) this.shipHitCheck(events);
     this.flush();
     return events;
+  }
+
+  /**
+   * The end of a mission (R: GAMEOVER puts the game in demo mode): only the explosion still
+   * moves and runs out its lifetime, carried along by our velocity like in a game loop.
+   */
+  public explosionLoop(turn: Stick, velocity: number): void {
+    const e = this.explosion;
+    if (!e) return;
+    for (const f of e.fragments) {
+      rotateYaw(f, turn.x);
+      rotatePitch(f, turn.y);
+      f.z -= velocity;
+      f.x += f.vel.x;
+      f.y += f.vel.y;
+      f.z += f.vel.z;
+    }
+    if (--e.life <= 0) this.explosion = null;
   }
 
   /** Steps 8–11: rotate with the stick, fly toward −z, add each object's own velocity. */

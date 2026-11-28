@@ -56,6 +56,11 @@
  *   __sr.attack()                  attack computer: blip place and rows, marks (0 none, 1 A, 2 B,
  *                                  3 C), lock flag, lock-on lifetime, target digit and position
  *   __sr.meteor(x, y, z)           put a meteor at a ship-frame KM position (flying in at −8 KM/loop)
+ *   __sr.torpedo(x?, y?, z?)       launch a Zylon torpedo at us from a ship-frame KM position
+ *                                  (default 3072 KM ahead; −80 KM/loop, homing): with the shields
+ *                                  off it destroys the ship
+ *   __sr.ending()                  the mission ending under way: outcome, loops, done (debrief
+ *                                  due), phase, flash loops, explosion life and fragments, panel
  *   __sr.audio()                   the POKEY synth (§17.12): context state (locked before the first
  *                                  key or tap), volume, mute, engine AUDF/volume, what each voice
  *                                  plays, requests per event and the log of every request
@@ -147,6 +152,8 @@ export function installDebugHook(host: DebugHost): void {
     stars: () => api().stars(),
     zylons: () => api().zylons(),
     meteor: (x: number, y: number, z: number) => api().meteor(x, y, z),
+    torpedo: (x?: number, y?: number, z?: number) => api().torpedo(x, y, z),
+    ending: () => api().ending(),
     attack: () => api().attack(),
     audio: () => api().audio(),
     audioDemo: () => renderAudioDemo(),
