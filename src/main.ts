@@ -20,6 +20,9 @@ import { AttractOverlay } from './ui/AttractOverlay';
 import { DebriefCard } from './ui/DebriefCard';
 import { audioKeyFor, audioKeyPatch } from './audio/keys';
 import { getSettings, updateSettings } from './core/settings';
+import { keyCodeOf } from './input/Input';
+import { TouchControls } from './ui/TouchControls';
+import { registerServiceWorker } from './pwa';
 
 class StarRaiders {
   private readonly container: HTMLElement;
@@ -28,9 +31,17 @@ class StarRaiders {
   private mode: SessionMode = 'attract';
   private readonly attract: AttractOverlay;
   private readonly debriefCard: DebriefCard;
+  readonly touch: TouchControls;
 
   constructor(container: HTMLElement) {
     this.container = container;
+    this.touch = new TouchControls(container, {
+      layoutWanted: () => this.mode === 'mission',
+      controlsLive: () => this.sessionMode === 'mission' && !this.game.isPaused,
+      press: (a) => this.game.pressAction(a),
+      stick: (st) => this.game.setTouchStick(st),
+      speed: () => this.game.engineKey,
+    });
     this.attract = new AttractOverlay(container, { select: () => this.select(), start: () => this.start() });
     this.debriefCard = new DebriefCard(container, () => this.continue());
     window.addEventListener('keydown', this.onKeyDown);
@@ -86,8 +97,10 @@ class StarRaiders {
       mode: 'mission',
       onEndSequence: (d) => this.showDebrief(d),
       onIdle: () => this.backToAttract(),
+      onUpdate: () => this.touch.sync(),
     });
     this.game.start();
+    this.touch.sync();
   }
 
   /** Enter / Space / Esc: skip the end sequence, or leave the debrief card. */
@@ -99,6 +112,7 @@ class StarRaiders {
 
   private showDebrief(d: Debrief): void {
     this.mode = 'debrief';
+    this.touch.sync();
     const r = d.rating;
     const history = addRankRecord({
       at: new Date().toISOString(),
@@ -114,6 +128,7 @@ class StarRaiders {
   private backToAttract(): void {
     this.debriefCard.hide();
     this.mode = 'attract';
+    this.touch.sync();
     this.game.showAttract(this.level);
     this.showAttract();
   }
@@ -124,10 +139,11 @@ class StarRaiders {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const code = keyCodeOf(e);
     // Tab is SELECT here, never focus navigation.
-    if (e.code === 'Tab') e.preventDefault();
+    if (code === 'Tab') e.preventDefault();
     // Bend 8: N mutes, - and = set the volume, in every mode (volume keys may auto-repeat).
-    const audioKey = audioKeyFor(e.code);
+    const audioKey = audioKeyFor(code);
     if (audioKey) {
       if (e.repeat && audioKey === 'mute') return;
       e.preventDefault();
@@ -135,7 +151,7 @@ class StarRaiders {
       return;
     }
     if (e.repeat) return;
-    const cmd = consoleCommand(this.sessionMode, e.code);
+    const cmd = consoleCommand(this.sessionMode, code);
     if (!cmd) return;
     e.preventDefault();
     switch (cmd.type) {
@@ -159,12 +175,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const app = new StarRaiders(container);
+  registerServiceWorker();
 
   if (new URLSearchParams(window.location.search).get('debug') === '1') {
     installDebugHook({
       getGame: () => app.getGame(),
       startGame: (difficulty) => app.startMission(difficulty),
       session: () => ({ mode: app.sessionMode, level: app.selectedLevel }),
+      touchLayout: () => app.touch.current,
     });
   }
 });

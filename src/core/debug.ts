@@ -5,6 +5,8 @@
  *   __sr.seed                      seed of the shared RNG (set with ?seed=<n>)
  *   __sr.start('NOVICE', seed?)    skip the attract mode and start a mission; reseeds the RNG first
  *   __sr.session()                 console mode (attract|mission|ending|debrief) and selected level
+ *   __sr.touch()                   the touch controls' layout (bend 1), or null when they are off
+ *   ?start=NOVICE                  (URL) start that mission at once, e.g. for device layout checks
  *   __sr.setIdle(loops)            set the idle timer (32768 loops ≈ 9.1 min returns to attract mode)
  *   __sr.pause() / __sr.abort()    press P / abort the mission (as X in the pause menu does)
  *   __sr.state                     snapshot of the game state (null before a game starts)
@@ -71,6 +73,8 @@ export interface DebugHost {
   getGame(): Game | null;
   startGame(difficulty: DifficultyLevel): void;
   session(): { mode: string; level: string };
+  /** The touch controls' layout now (bend 1), or null when they are off. */
+  touchLayout?(): unknown;
 }
 
 type Sector = { x: number; y: number } | [number, number];
@@ -95,6 +99,7 @@ export function installDebugHook(host: DebugHost): void {
       host.startGame(difficulty);
     },
     session: () => host.session(),
+    touch: () => host.touchLayout?.() ?? null,
     setIdle: (loops: number) => api().setIdle(loops),
     pause: () => api().pause(),
     abort: () => api().abort(),
@@ -138,5 +143,10 @@ export function installDebugHook(host: DebugHost): void {
   };
 
   (window as unknown as { __sr: typeof sr }).__sr = sr;
+  // ?debug=1&start=NOVICE starts a mission at once (layout checks on devices you cannot script).
+  const start = new URLSearchParams(location.search).get('start');
+  if (start && ['NOVICE', 'PILOT', 'WARRIOR', 'COMMANDER'].includes(start.toUpperCase())) {
+    host.startGame(start.toUpperCase() as DifficultyLevel);
+  }
   console.log(`[debug] window.__sr ready, seed ${getSeed()}`);
 }

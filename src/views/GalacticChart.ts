@@ -13,7 +13,7 @@
  */
 import { drawText, GLYPH_COLUMNS, GLYPH_ROWS } from '../render/font';
 import { CHART_COLORS } from '../render/palette';
-import { SUBSYSTEMS, SUBSYSTEM_LETTER, type DamageStatus } from '../rules/damage';
+import { SUBSYSTEMS, SUBSYSTEM_LETTER, type DamageStatus, type SubsystemStatus } from '../rules/damage';
 import { GALAXY_COLUMNS, GALAXY_ROWS, type SectorInfo, type SectorPos } from '../sim/galaxy';
 
 /**
@@ -88,6 +88,27 @@ export interface ChartData {
   targets: number;
   starDate: string;
   damage: DamageStatus;
+  /** Bend 9: underline damaged and strike out destroyed DC letters, not only colour them. */
+  dcMarks?: boolean;
+}
+
+/**
+ * Bend 9 (colour-blind safe Damage Control): a damaged subsystem's letter is underlined and a
+ * destroyed one struck through, on top of the ROM colours (§7, §17.3), when the setting is on.
+ */
+export function dcLetterMarks(status: SubsystemStatus, enabled: boolean): { underline: boolean; strike: boolean } {
+  return { underline: enabled && status === 'damaged', strike: enabled && status === 'destroyed' };
+}
+
+/**
+ * The mark's rectangle for one letter whose glyph starts at (x, y) with `px` per font pixel,
+ * across the letter's whole 8-pixel cell: the underline one pixel below the glyph, the strike
+ * through its middle row. Both are drawn in the grid's white, so the strike stays visible where it
+ * crosses the letter's own middle bar (P E S R have one).
+ */
+export function dcMarkRect(kind: 'underline' | 'strike', x: number, y: number, px: number): [number, number, number, number] {
+  const row = kind === 'underline' ? GLYPH_ROWS + 1 : 3;
+  return [x, y + row * px, GLYPH_COLUMNS * px, px];
 }
 
 /** Footer line texts, exactly as drawn (§8). */
@@ -124,7 +145,11 @@ export class GalacticChart {
     this.root.className = 'galactic-chart';
     Object.assign(this.root.style, {
       position: 'absolute', // inside #game-container, so it keeps clear of notches and browser bars
-      inset: '0',
+      // The touch controls (bend 1) set --play-* on the container to the part they leave free.
+      left: 'var(--play-x, 0px)',
+      top: 'var(--play-y, 0px)',
+      width: 'var(--play-w, 100%)',
+      height: 'var(--play-h, 100%)',
       // Above the panel's message overlay (1000): on the chart, messages use the title band.
       zIndex: '1100',
       display: 'none',
@@ -153,6 +178,20 @@ export class GalacticChart {
     return this.isVisible;
   }
 
+  /** Where the chart is drawn, in CSS pixels of the container, and its area's bottom (bend 5 subtitle). */
+  public drawnBox(): { x: number; w: number; bottom: number; areaBottom: number } | null {
+    if (!this.isVisible) return null;
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    const f = Math.min(w / W, h / H);
+    return {
+      x: this.root.offsetLeft + (w - W * f) / 2,
+      w: W * f,
+      bottom: this.root.offsetTop + (h + H * f) / 2,
+      areaBottom: this.root.offsetTop + h,
+    };
+  }
+
   /** Draw if visible and anything shown has changed. Returns true when it drew. */
   public render(d: ChartData): boolean {
     this.last = d;
@@ -168,6 +207,7 @@ export class GalacticChart {
       d.targets,
       d.starDate,
       SUBSYSTEMS.map((s) => d.damage[s]).join(),
+      d.dcMarks ? 1 : 0,
       this.canvas.clientWidth,
       this.canvas.clientHeight,
     ].join('|');
@@ -260,6 +300,12 @@ export class GalacticChart {
       const st = d.damage[sys];
       const color = st === 'ok' ? CHART_COLORS.dcOk : st === 'damaged' ? CHART_COLORS.dcDamaged : CHART_COLORS.dcDestroyed;
       line(SUBSYSTEM_LETTER[sys], 1, color, dcAt + 3 + i, l2);
+      const marks = dcLetterMarks(st, !!d.dcMarks);
+      const lx = (W - l2.length * cwid) / 2 + (dcAt + 3 + i) * cwid;
+      const ly = FOOTER_Y + 1 * FOOTER_PITCH;
+      ctx.fillStyle = CHART_COLORS.grid;
+      if (marks.underline) plot(...dcMarkRect('underline', lx, ly, FOOTER_PX));
+      if (marks.strike) plot(...dcMarkRect('strike', lx, ly, FOOTER_PX));
     });
     line(l3, 2, CHART_COLORS.starDate);
   }

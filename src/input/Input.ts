@@ -131,6 +131,36 @@ export function keyAction(code: string, key: string, s: Pick<Settings, 'wasd'>):
   return null;
 }
 
+/** Codes for keys whose `key` is not a letter or digit (adb and some soft keyboards send no `code`). */
+const CODE_FOR_KEY: Readonly<Record<string, string>> = {
+  ' ': 'Space',
+  Spacebar: 'Space',
+  '-': 'Minus',
+  _: 'Minus',
+  '=': 'Equal',
+  '+': 'Equal',
+  Esc: 'Escape',
+  Left: 'ArrowLeft',
+  Right: 'ArrowRight',
+  Up: 'ArrowUp',
+  Down: 'ArrowDown',
+};
+
+/**
+ * The physical key code of a key event. When the browser gives no `e.code` (adb `input text`,
+ * some Android soft keyboards) it is rebuilt from `e.key`: letters → KeyX, digits → DigitN,
+ * named keys (Escape, Enter, Tab, arrows) as they are.
+ */
+export function keyCodeOf(e: { code?: string; key?: string }): string {
+  if (e.code) return e.code;
+  const key = e.key ?? '';
+  if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^[0-9]$/.test(key)) return `Digit${key}`;
+  if (key in CODE_FOR_KEY) return CODE_FOR_KEY[key];
+  if (/^(?:Arrow(?:Left|Right|Up|Down)|Escape|Enter|Tab|Backspace)$/.test(key)) return key;
+  return '';
+}
+
 const clampDir = (v: number): -1 | 0 | 1 => (v > 0 ? 1 : v < 0 ? -1 : 0);
 
 /** Mouse travel (CSS px) per 0.89° stick step. */
@@ -148,6 +178,7 @@ export class Input {
   private padStick: Stick = { x: 0, y: 0 };
   private padButtons: boolean[] = [];
   private padDirs = { left: false, right: false, forward: false, back: false };
+  private touchStick: Stick = { x: 0, y: 0 };
 
   private readonly surface: HTMLElement;
 
@@ -174,6 +205,17 @@ export class Input {
     this.queue.push(action);
   }
 
+  /**
+   * The on-screen stick (touch controls): a level like a held key. A new direction is also
+   * queued once as STICK_* (it moves the chart's cursor, ends a pause), as a key press would be.
+   */
+  setTouchStick(stick: Stick): void {
+    const was = this.touchStick;
+    if (stick.x !== was.x && stick.x !== 0) this.queue.push(stick.x > 0 ? 'STICK_RIGHT' : 'STICK_LEFT');
+    if (stick.y !== was.y && stick.y !== 0) this.queue.push(stick.y > 0 ? 'STICK_BACK' : 'STICK_FORWARD');
+    this.touchStick = { x: stick.x, y: stick.y };
+  }
+
   /** All actions since the last call, in order. Also polls the gamepad. */
   drain(): Action[] {
     this.pollGamepad();
@@ -185,8 +227,8 @@ export class Input {
    * loop; each call spends at most one step of mouse travel per axis.
    */
   readStick(): Stick {
-    let x = (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0) + this.padStick.x;
-    let y = (this.held.has('back') ? 1 : 0) - (this.held.has('forward') ? 1 : 0) + this.padStick.y;
+    let x = (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0) + this.padStick.x + this.touchStick.x;
+    let y = (this.held.has('back') ? 1 : 0) - (this.held.has('forward') ? 1 : 0) + this.padStick.y + this.touchStick.y;
     if (this.mouseX >= MOUSE_PX_PER_STEP) {
       x += 1;
       this.mouseX -= MOUSE_PX_PER_STEP;
@@ -208,25 +250,28 @@ export class Input {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const s = getSettings();
-    const dir = stickDirForKey(e.code, s);
-    const action = keyAction(e.code, e.key ?? '', s);
+    const code = keyCodeOf(e);
+    const dir = stickDirForKey(code, s);
+    const action = keyAction(code, e.key ?? '', s);
     if (dir || action === 'FIRE') e.preventDefault();
     if (dir) {
       this.held.add(dir);
-      this.heldKeys.set(e.code, dir);
+      this.heldKeys.set(code, dir);
     }
     if (e.repeat || !action) return;
     this.queue.push(action);
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    const dir = this.heldKeys.get(e.code);
+    const code = keyCodeOf(e);
+    const dir = this.heldKeys.get(code);
     if (!dir) return;
-    this.heldKeys.delete(e.code);
+    this.heldKeys.delete(code);
     if (![...this.heldKeys.values()].includes(dir)) this.held.delete(dir);
   };
 
   private onBlur = (): void => {
+    this.touchStick = { x: 0, y: 0 };
     this.held.clear();
     this.heldKeys.clear();
     this.mouseX = this.mouseY = 0;

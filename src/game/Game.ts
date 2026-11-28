@@ -28,6 +28,8 @@ import type { SpaceView } from '../render/projection';
 import { IdleTimer, PauseControl, attractPhrase, endSequencePhrase } from '../sim/session';
 import { buildDebrief, type Debrief } from '../sim/debrief';
 import { PauseOverlay } from '../ui/PauseOverlay';
+import { TutorialOverlay } from '../ui/TutorialOverlay';
+import { noviceHint, type HintView } from '../ui/tutorial';
 import type { MissionLevel } from '../rules/levels';
 
 export type DebugSpawnType = ZylonType | 'starbase';
@@ -87,7 +89,15 @@ export interface GameOptions {
   onEndSequence?: (debrief: Debrief) => void;
   /** 9 idle minutes: the mission is aborted to the attract mode (§3, §17.11). */
   onIdle?: () => void;
+  /** After every update (the touch controls follow the game's state from here). */
+  onUpdate?: () => void;
 }
+
+/**
+ * Bend 9: the NOVICE "slower game" setting runs this fraction of the game loops per second.
+ * Every rule still counts in loops, so speeds, drains, costs and the rating are unchanged.
+ */
+export const SLOW_NOVICE_RATE = 0.7;
 
 /** §17.11: the demo flight cruises at speed key 6. */
 const DEMO_SPEED_KEY = 6;
@@ -161,6 +171,10 @@ export class Game {
   private gameTime: number = 0;
   private readonly options: GameOptions;
   private phase: GamePhase;
+  /** Bend 5: the NOVICE subtitle and what it needs to know about the mission so far. */
+  private readonly tutorial: TutorialOverlay;
+  private hintProgress = { warps: 0, dockings: 0, aftLoops: 0, lrsLoops: 0 };
+
   /** P — pause (§5.11, bend 7). */
   private readonly pause = new PauseControl();
   private readonly pauseOverlay: PauseOverlay;
@@ -232,6 +246,7 @@ export class Game {
       },
     });
     this.galacticChart = new GalacticChart(container);
+    this.tutorial = new TutorialOverlay(container);
     this.pauseOverlay = new PauseOverlay(container, {
       resume: () => this.resumeFromMenu(),
       abort: () => this.abortFromMenu(),
@@ -302,6 +317,31 @@ export class Game {
    * Update game state (called each frame)
    */
   private update = (deltaTime: number): void => {
+    this.updateGame(deltaTime);
+    this.updateHint();
+    this.options.onUpdate?.();
+  };
+
+  /** Bend 5: the NOVICE subtitle for this moment (none on other levels, paused or with hints off). */
+  private updateHint(): void {
+    const s = this.gameState;
+    const on = this.phase === 'mission' && !this.pause.paused && s.difficulty === DifficultyLevel.NOVICE && getSettings().hints;
+    const view: HintView =
+      s.currentView === ViewMode.AFT ? 'AFT' : s.currentView === ViewMode.GALACTIC_CHART ? 'CHART' : s.currentView === ViewMode.LONG_RANGE_SCAN ? 'LRS' : 'FRONT';
+    const lines = on
+      ? noviceHint({
+          title: this.controlPanel.titleText(),
+          view,
+          ...this.hintProgress,
+          warping: this.isHyperwarping,
+          starbaseHere: this.galaxy.hasStarbase(s.sectorX, s.sectorY),
+          zylonsHere: this.galaxy.zylonsAt(s.sectorX, s.sectorY),
+        })
+      : [];
+    this.tutorial.update(lines, view, this.galacticChart.drawnBox());
+  }
+
+  private updateGame(deltaTime: number): void {
     // Edge-triggered keys: every press since the last frame, in order (no lost taps).
     const actions = this.input.drain();
 
@@ -330,6 +370,8 @@ export class Game {
       return;
     }
 
+    // Bend 9: a slower game for NOVICE (fewer loops per second, the same rules per loop).
+    if (this.gameState.difficulty === DifficultyLevel.NOVICE && getSettings().slowNovice) deltaTime *= SLOW_NOVICE_RATE;
     this.gameTime += deltaTime;
 
     // Fixed-timestep rules: energy, star date, fleets, turning and flying (60 loops/s)
@@ -347,7 +389,7 @@ export class Game {
     this.renderChart();
 
     this.checkGameState();
-  };
+  }
 
   /**
    * One fixed 1/60 s simulation loop (MANUAL_SPEC §12, §17.1, §17.4, §17.10, §17.13).
@@ -369,6 +411,8 @@ export class Game {
     }
     this.flyLoop();
     if (this.phase !== 'mission') return;
+    if (this.gameState.currentView === ViewMode.AFT) this.hintProgress.aftLoops++;
+    if (this.gameState.currentView === ViewMode.LONG_RANGE_SCAN) this.hintProgress.lrsLoops++;
     this.audio.engine(this.shipVelocity); // §17.12 engine rumble
     // R: UPDPANEL, UPDTITLE, FLUSHGAMELOOP — readouts, title line, band and shields colours.
     this.controlPanel.loop(this.trackedPosition());
@@ -651,6 +695,7 @@ export class Game {
       targets: this.radioFeed.targets(c.x, c.y),
       starDate: this.gameState.starDate,
       damage: this.gameState.damage,
+      dcMarks: getSettings().dcMarks,
     });
   }
 
@@ -847,6 +892,21 @@ export class Game {
     return this.pause.paused;
   }
 
+  /** The engine speed key chosen (0–9), shown by the touch controls. */
+  public get engineKey(): number {
+    return this.gameState.targetEngineSpeed;
+  }
+
+  /** A touch button: the same action its key sends (bend 1). */
+  public pressAction(action: Action): void {
+    this.input.push(action);
+  }
+
+  /** The on-screen stick (bend 1). */
+  public setTouchStick(stick: Stick): void {
+    this.input.setTouchStick(stick);
+  }
+
   /**
    * Ship-frame position (KM) of the object the panel's θ Φ R read, and the target digit after
    * T:/C: (§5.8, §6, §17.2): 0/1 a Zylon ship, 2 the starbase, 3 the hyperwarp marker.
@@ -907,6 +967,7 @@ export class Game {
         // ACKNOWLEDGE beep, TRANSFER COMPLETE, all six subsystems repaired, ENERGY 9999.
         this.audio.play('acknowledge');
         this.controlPanel.setTitle(PHRASE.TRANSFER_COMPLETE);
+        this.hintProgress.dockings++;
         this.repairAll();
         this.energy.refill();
         this.zylons.returnVessel();
@@ -1016,6 +1077,7 @@ export class Game {
    */
   private arrive(x: number, y: number, vicinityIndex: number): void {
     this.controlPanel.setTitle(PHRASE.HYPERWARP_COMPLETE);
+    this.hintProgress.warps++;
     this.endWarp();
     this.gameState.sectorX = x;
     this.gameState.sectorY = y;
@@ -1244,6 +1306,7 @@ export class Game {
         manualStepping: !this.gameLoop.running,
         phase: this.phase,
         paused: this.pause.paused,
+        hint: this.tutorial.lines,
         idleLoops: this.idle.loops,
         debrief: this.debrief ? { lines: this.debrief.lines, total: this.debrief.total } : null,
         shipVelocity: this.shipVelocity,
@@ -1448,6 +1511,7 @@ export class Game {
         return JSON.parse(
           JSON.stringify({
             ships: z.ships,
+            starbase: z.starbase,
             pl2: z.pl2,
             photons: z.photons,
             barrel: z.barrel,
@@ -1533,6 +1597,7 @@ export class Game {
     this.input.dispose();
     this.controlPanel.dispose();
     this.galacticChart.dispose();
+    this.tutorial.dispose();
     this.pauseOverlay.dispose();
     this.audio.dispose();
     this.renderer.dispose();

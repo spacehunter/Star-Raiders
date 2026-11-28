@@ -25,7 +25,7 @@
  *   11b-explosion  12-meteor  12a-meteor-shot  13-fighter  13a-cruiser  13b-basestar
  *   14-dc-photons  14a-dc-engines  14b-dc-shields  14c-dc-computer  14d-dc-scan-mirror  14e-dc-scan-destroyed
  *   14e2-dc-scan-no-computer  14f-dc-radio-frozen  14g-dc-radio-repaired  14h-chart-dc-colours  14i-repaired
- *   15-pause  15a-whats-wrong
+ *   15-pause  15a-whats-wrong  16-novice-hint  16a-settings  16b-touch-controls  16c-dc-marks  16d-back-to-classic
  *   09-zero-energy (mission end)  09a-end-rank  09b-debrief  09c-attract-again  09d-idle-to-attract
  *
  * plus manifest.json with each file's SHA-256. Later phases reuse this script; add new
@@ -571,6 +571,62 @@ const SHOTS = [
       await page.keyboard.press('z');
       await sr(() => window.__sr.step(2));
     },
+  },
+  {
+    // Phase 13, bend 5: the NOVICE subtitle under the ROM title line (RED ALERT explained).
+    name: '16-novice-hint',
+    run: async (sr) =>
+      sr(() => {
+        window.__sr.settings({ hints: true });
+        window.__sr.setView('FRONT');
+        window.__sr.redAlert();
+        window.__sr.step(2);
+      }),
+  },
+  {
+    // Phase 13: the settings panel inside the pause menu (P, then SETTINGS).
+    name: '16a-settings',
+    run: async (sr, o, page) => {
+      await sr(() => window.__sr.step(200));
+      await page.keyboard.press('p');
+      await sr(() => window.__sr.step(1));
+      await page.click('.settings-btn');
+      await sr(() => window.__sr.step(1));
+    },
+  },
+  {
+    // Phase 13, bend 1: the touch controls beside the frame (here forced on at the desktop size).
+    name: '16b-touch-controls',
+    run: async (sr, o, page) => {
+      await page.click('.resume-btn');
+      await sr(() => {
+        window.__sr.settings({ touch: 'on', hints: false });
+        window.__sr.step(2);
+      });
+    },
+  },
+  {
+    // Phase 13, bend 9: colour-blind safe DC letters: underline damaged, strike out destroyed.
+    name: '16c-dc-marks',
+    run: async (sr) =>
+      sr(() => {
+        window.__sr.settings({ touch: 'off', dcMarks: true });
+        window.__sr.setDamage('photons', 'destroyed');
+        window.__sr.setDamage('engines', 'damaged');
+        window.__sr.setDamage('radio', 'damaged');
+        window.__sr.setView('GALACTIC_CHART');
+        window.__sr.step(2);
+      }),
+  },
+  {
+    name: '16d-back-to-classic',
+    run: async (sr) =>
+      sr(() => {
+        window.__sr.settings({ dcMarks: false, hints: false, touch: 'off' });
+        window.__sr.repairAll();
+        window.__sr.setView('FRONT');
+        window.__sr.step(2);
+      }),
   },
   {
     // Phase 1: energy really runs out and aborts the mission (MANUAL_SPEC §12, §17.1, §17.10).
@@ -1155,6 +1211,8 @@ async function main() {
     const url = new URL(base);
     url.searchParams.set('debug', '1');
     url.searchParams.set('seed', String(opts.seed));
+    // The standard shots show the ROM look; Phase 13 shots turn the bends on themselves.
+    for (const [k, v] of Object.entries({ hints: '0', dcmarks: '0', touch: 'off' })) url.searchParams.set(k, v);
     for (const [k, v] of new URLSearchParams(opts.query)) url.searchParams.set(k, v);
     await page.goto(url.toString(), { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.__sr !== undefined);

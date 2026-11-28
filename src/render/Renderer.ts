@@ -57,8 +57,22 @@ export function frameScale(viewW: number, viewH: number): number {
   return Math.max(1, Math.floor(Math.min((viewW - m) / FRAME_W, (viewH - m) / FRAME_LINES)));
 }
 
+export type FrameRect = { x: number; y: number; w: number; h: number; k: number };
+
+/**
+ * Another layout's say in where the frame goes (device pixels in, device pixels out), or null for
+ * the default. The touch controls use it to make room beside or under the frame (bend 1).
+ */
+let frameOverride: ((viewW: number, viewH: number) => FrameRect | null) | null = null;
+
+export function setFrameOverride(fn: ((viewW: number, viewH: number) => FrameRect | null) | null): void {
+  frameOverride = fn;
+}
+
 /** Where the k-scaled frame sits in a viewport (centred, letterboxed or pillarboxed). */
-export function frameRect(viewW: number, viewH: number): { x: number; y: number; w: number; h: number; k: number } {
+export function frameRect(viewW: number, viewH: number): FrameRect {
+  const o = frameOverride?.(viewW, viewH);
+  if (o) return o;
   const k = frameScale(viewW, viewH);
   const w = FRAME_W * k;
   const h = FRAME_LINES * k;

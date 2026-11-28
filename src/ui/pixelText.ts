@@ -4,7 +4,7 @@
  * behind them and render the same in every browser and in the headless capture (no web font).
  */
 import { drawRomText, drawText, GLYPH_COLUMNS } from '../render/font';
-import { frameScale } from '../render/Renderer';
+import { frameRect } from '../render/Renderer';
 
 /** One run of text in one colour. */
 export type Span = readonly [text: string, color: string];
@@ -19,7 +19,7 @@ export function overlayScale(): number {
   const box = document.getElementById('game-container');
   const w = box?.clientWidth || window.innerWidth;
   const h = box?.clientHeight || window.innerHeight;
-  const k = frameScale(w * dpr, h * dpr);
+  const k = frameRect(Math.round(w * dpr), Math.round(h * dpr)).k;
   return Math.max(1, Math.round(k / 2)) / dpr;
 }
 

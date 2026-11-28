@@ -145,3 +145,128 @@ canvas {
   padding: 4px 8px;
   min-height: 32px;
 }
+
+/*
+ * Bend 1: touch controls (src/ui/TouchControls.ts). They sit beside or under the frame, never on
+ * it; above the Galactic Chart (z 1100), hidden while a menu or card is up.
+ */
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 1200;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-controls[hidden] {
+  display: none;
+}
+
+.tc-btn,
+.tc-stick,
+.tc-digit {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tc-btn {
+  background: rgba(28, 60, 156, 0.55);
+  border: 2px solid #1c3c9c;
+  cursor: pointer;
+}
+
+.tc-btn.down,
+.tc-speed.on {
+  background: #2a52c4;
+  border-color: #c8ffe8;
+}
+
+.tc-speed {
+  background: rgba(0, 0, 0, 0.6);
+  border-color: #6a5a1c;
+}
+
+.tc-digit {
+  pointer-events: none;
+  border-top: 2px solid #6a5a1c;
+  border-bottom: 2px solid #6a5a1c;
+}
+
+.tc-fire {
+  border-radius: 50%;
+  background: rgba(146, 36, 36, 0.7);
+  border: 3px solid #d05050;
+}
+
+.tc-fire.down {
+  background: #d05050;
+  border-color: #fce0a0;
+}
+
+.tc-stick {
+  border-radius: 50%;
+  border: 2px solid #3ca884;
+  background:
+    linear-gradient(#3ca88466, #3ca88466) center / 2px 70% no-repeat,
+    linear-gradient(#3ca88466, #3ca88466) center / 70% 2px no-repeat,
+    rgba(10, 18, 60, 0.55);
+}
+
+.tc-stick.down {
+  border-color: #c8ffe8;
+}
+
+.tc-knob {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(60, 168, 132, 0.85);
+  border: 2px solid #c8ffe8;
+  pointer-events: none;
+}
+
+.tc-btn .pixel-text,
+.tc-digit .pixel-text {
+  pointer-events: none;
+}
+
+/* The settings panel in the pause menu (src/ui/SettingsPanel.ts). */
+.settings-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 6px;
+}
+
+.settings-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-grid .pixel-btn {
+  background: transparent;
+  border-color: #1c3c9c;
+  padding: 4px 8px;
+  min-height: 34px;
+  min-width: 44px;
+}
+
+/* Bend 5: the NOVICE subtitle under the title line (src/ui/TutorialOverlay.ts). */
+.novice-hint {
+  position: absolute;
+  z-index: 1150;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.novice-hint[hidden] {
+  display: none;
+}
