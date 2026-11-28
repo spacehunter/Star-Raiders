@@ -1,0 +1,34 @@
+
+> star-raiders-app@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /home/nova/harness-work/star-raiders/task_rbkyqyufjh
+
+
+ Test Files  30 passed (30)
+      Tests  410 passed (410)
+   Start at  13:44:34
+   Duration  2.54s (tests 77%, transform 13%, import 8%, worker 1%)
+
+
+
+> star-raiders-app@0.0.0 build
+> tsc && vite build
+
+vite v7.3.0 building client environment for production...
+transforming...
+✓ 58 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.98 kB │ gzip:  0.47 kB
+dist/sw.js                        2.07 kB
+dist/assets/index-DakqLVT2.css    3.65 kB │ gzip:  1.15 kB
+dist/assets/index-B9ZAo2hS.js   134.77 kB │ gzip: 45.82 kB
+✓ built in 271ms
+
+== seed-1979 capture
+09b-debrief          1b16b65e098c369d  [debrief] "" E:0 STAR DATE:04.10 score:-37 zeroEnergy -> GARBAGE SCOW CAPTAIN CLASS 4
+09c-attract-again    9ac5481b985785d9  [attract] "NOVICE MISSION" E:0 STAR DATE:04.10 score:-37 zeroEnergy -> GARBAGE SCOW CAPTAIN CLASS 4
+09d-idle-to-attract  8f5542b3704bb188  [attract] "NOVICE MISSION" E:9997 STAR DATE:00.00 score:0
+Wrote 63 shots to /home/nova/harness-work/.tmp/task_rbkyqyufjh/after
