@@ -1058,8 +1058,8 @@ SEQUENCES['chart-cursor'] = {
   every: 1,
   at: {
     // 0–39: stick centred, both dots sparkle in place
-    40: () => window.__sr.chartStick(1, 0), // full push right: 1 PM pixel per 2 loops, 3.75 sectors a second
-    100: () => window.__sr.chartStick(0, 1), // full push down: 1.875 sectors a second
+    40: () => window.__sr.chartStick(1, 0), // full push right: 1 PM pixel per loop (2× the ROM), 7.5 sectors a second
+    100: () => window.__sr.chartStick(0, 1), // full push down: 3.75 sectors a second
     140: () => window.__sr.chartStick(0.08, 0), // a slight push: a pixel now and then
     180: () => window.__sr.chartStick(0, 0),
   },

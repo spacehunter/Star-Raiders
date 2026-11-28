@@ -583,7 +583,8 @@ Values are from the disassembly. Line numbers are in `StarRaiders.source.asm.txt
 - Chart cursor [R: SELECTWARP L7534]: every other loop the stick's direction (−1/0/+1) is added to
   the arrival column and row, each AND $7F (it wraps round the chart's edges): 1 PM pixel per 2 loops,
   so a held stick crosses a sector in 16 loops sideways and 32 up/down. The point inside the sector is
-  kept; it is the landing point and part of WARP ENERGY.
+  kept; it is the landing point and part of WARP ENERGY. (Remake bend: twice this rate, 1 PM pixel
+  per loop, at Joe's request.)
 - Chart markers [R: GAMELOOP steps 6, 15]: both are a 2 × 2 PM-pixel dot (two rows of `...##...`)
   ANDed with RANDOM every loop, so they scramble. Our position (PLAYER3) takes a new random colour
   every loop; the cursor (PLAYER4, the fifth player) shows COLPF3, which the chart's DLI sets to

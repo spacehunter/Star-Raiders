@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng';
 import { calcWarp } from '../rules/warp';
-import { ARRIVAL_MARKER_COLOR, CHART_CURSOR_UNITS_PER_LOOP, ChartCursorMover, markerLook, markerOrigin, type ChartStick } from './chartCursor';
+import { ARRIVAL_MARKER_COLOR, CHART_CURSOR_ROM_UNITS_PER_LOOP, CHART_CURSOR_UNITS_PER_LOOP, ChartCursorMover, markerLook, markerOrigin, type ChartStick } from './chartCursor';
 import { CHART_START, chartSector, Hyperwarp, HYPERSPACE_VELOCITY, MARKER_CENTER_COL, steeredArrival, vicinityIndex, WARP_NEW_VELOCITY, type WarpEvent } from './hyperwarp';
 import { approachVelocity } from './motion';
 import { LOOP_HZ } from '../rules/timing';
 import { combineChartStick, padChartAxis } from '../input/Input';
 import { stickVector, CHART_STICK_DEADZONE, CHART_STICK_FULL } from '../ui/touchLayout';
+
+/** Loops per PM pixel at a full push. */
+const LPP = 1 / CHART_CURSOR_UNITS_PER_LOOP;
 
 /** Hold `stick` for `loops` game loops from `p`. */
 function hold(p: { col: number; row: number }, stick: ChartStick, loops: number, m = new ChartCursorMover()) {
@@ -19,38 +22,39 @@ function hold(p: { col: number; row: number }, stick: ChartStick, loops: number,
 }
 
 describe('§17.5 chart cursor rate (R: SELECTWARP)', () => {
-  it('a held stick moves 1 PM pixel every other loop', () => {
-    expect(CHART_CURSOR_UNITS_PER_LOOP).toBe(0.5);
+  it('a held stick moves 1 PM pixel every loop: twice the ROM rate (bend)', () => {
+    expect(CHART_CURSOR_ROM_UNITS_PER_LOOP).toBe(0.5); // ROM: 1 PM pixel every other loop
+    expect(CHART_CURSOR_UNITS_PER_LOOP).toBe(2 * CHART_CURSOR_ROM_UNITS_PER_LOOP);
     const { path } = hold(CHART_START, { x: 1, y: 0 }, 8);
-    expect(path.map((q) => q.col - CHART_START.col)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
+    expect(path.map((q) => q.col - CHART_START.col)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(path.every((q) => q.row === CHART_START.row)).toBe(true);
   });
 
-  it('a full push crosses one sector in 16 loops sideways, 32 up or down, pixel by pixel', () => {
+  it('a full push crosses one sector in 8 loops sideways, 16 up or down, pixel by pixel', () => {
     const start = { col: 8 * 4, row: 16 * 2 };
-    const right = hold(start, { x: 1, y: 0 }, 16);
+    const right = hold(start, { x: 1, y: 0 }, 8);
     expect(chartSector(right.p)).toEqual({ x: 5, y: 2 });
     // Never more than one PM pixel per loop: smooth, not a jump.
     for (let i = 1; i < right.path.length; i++) expect(Math.abs(right.path[i].col - right.path[i - 1].col)).toBeLessThanOrEqual(1);
-    const down = hold(start, { x: 0, y: 1 }, 32);
+    const down = hold(start, { x: 0, y: 1 }, 16);
     expect(chartSector(down.p)).toEqual({ x: 4, y: 3 });
-    expect(hold(start, { x: 0, y: 1 }, 31).p.row).toBe(start.row + 15);
+    expect(hold(start, { x: 0, y: 1 }, 15).p.row).toBe(start.row + 15);
   });
 
-  it('at ~60 loops a second: 3.75 sectors a second across, 1.875 up or down', () => {
+  it('at ~60 loops a second: 7.5 sectors a second across, 3.75 up or down', () => {
     const second = hold({ col: 0, row: 0 }, { x: 1, y: 1 }, LOOP_HZ).p;
-    expect(second.col / 8).toBe(3.75);
-    expect(second.row / 16).toBe(1.875);
+    expect(second.col / 8).toBe(7.5);
+    expect(second.row / 16).toBe(3.75);
   });
 
   it('left and forward move the other way; the chart wraps at 128 (AND $7F)', () => {
-    expect(hold({ col: 0, row: 0 }, { x: -1, y: -1 }, 2).p).toEqual({ col: 127, row: 127 });
-    expect(hold({ col: 127, row: 127 }, { x: 1, y: 1 }, 2).p).toEqual({ col: 0, row: 0 });
+    expect(hold({ col: 0, row: 0 }, { x: -1, y: -1 }, 1).p).toEqual({ col: 127, row: 127 });
+    expect(hold({ col: 127, row: 127 }, { x: 1, y: 1 }, 1).p).toEqual({ col: 0, row: 0 });
   });
 
-  it('a partial push moves at that fraction of the ROM rate (touch, gamepad)', () => {
-    expect(hold({ col: 40, row: 40 }, { x: 0.5, y: 0 }, 60).p.col).toBe(55);
-    expect(hold({ col: 40, row: 40 }, { x: 0, y: -0.25 }, 60).p.row).toBe(40 - 7);
+  it('a partial push moves at that fraction of the full rate (touch, gamepad)', () => {
+    expect(hold({ col: 40, row: 40 }, { x: 0.5, y: 0 }, 60).p.col).toBe(70);
+    expect(hold({ col: 40, row: 40 }, { x: 0, y: -0.25 }, 60).p.row).toBe(40 - 15);
     // A slight push creeps a few pixels: under one sector in a second.
     const slight = hold({ col: 40, row: 40 }, { x: 0.1, y: 0 }, 60).p.col - 40;
     expect(slight).toBeGreaterThanOrEqual(2);
@@ -60,16 +64,16 @@ describe('§17.5 chart cursor rate (R: SELECTWARP)', () => {
   it('a released axis forgets the banked part of a pixel', () => {
     const m = new ChartCursorMover();
     let p = { col: 10, row: 10 };
-    p = m.step(p, { x: 1, y: 0 }); // half a pixel banked
+    p = m.step(p, { x: 0.5, y: 0 }); // half a pixel banked
     p = m.step(p, { x: 0, y: 0 });
-    p = m.step(p, { x: 1, y: 0 });
+    p = m.step(p, { x: 0.5, y: 0 });
     expect(p.col).toBe(10);
   });
 
   it('the place inside the sector is kept and changes WARP ENERGY ("null points", §12.3)', () => {
     const from = CHART_START;
-    const a = hold(from, { x: 1, y: 0 }, 2 * 16).p; // one sector right, same place in it
-    const b = hold(from, { x: 1, y: 0 }, 2 * 19).p; // three pixels further, same sector
+    const a = hold(from, { x: 1, y: 0 }, LPP * 16).p; // one sector right, same place in it
+    const b = hold(from, { x: 1, y: 0 }, LPP * 19).p; // three pixels further, same sector
     expect(chartSector(a)).toEqual(chartSector(b));
     expect(calcWarp(from.col, from.row, b.col, b.row).units).toBeGreaterThan(calcWarp(from.col, from.row, a.col, a.row).units);
   });
@@ -97,15 +101,15 @@ describe('§17.5 off-centre cursor lands with its offset (Phase 8 landing)', () 
   it('cursor moved by the stick to the top-left and bottom-right of a sector lands there', () => {
     // Drive the cursor with the stick to sector (11, 2), first near its top-left, then bottom-right.
     const m = new ChartCursorMover();
-    let p = hold(CHART_START, { x: 1, y: -1 }, 2 * 32, m).p; // +32 columns, −32 rows
-    p = hold(p, { x: -1, y: -1 }, 2 * 6, m).p;
+    let p = hold(CHART_START, { x: 1, y: -1 }, LPP * 32, m).p; // +32 columns, −32 rows
+    p = hold(p, { x: -1, y: -1 }, LPP * 6, m).p;
     expect(chartSector(p)).toEqual({ x: 11, y: 2 });
     const topLeft = flyNovice(p);
     expect(topLeft.arrival).toEqual(steeredArrival(p, MARKER_CENTER_COL, 118));
     expect(topLeft.sector).toEqual({ x: 11, y: 2 });
     expect(topLeft.vicinityIndex).toBe(vicinityIndex(p.row));
 
-    const q = hold(hold(p, { x: 1, y: 0 }, 2 * 2, m).p, { x: 0, y: 1 }, 2 * 12, m).p;
+    const q = hold(hold(p, { x: 1, y: 0 }, LPP * 2, m).p, { x: 0, y: 1 }, LPP * 12, m).p;
     expect(chartSector(q)).toEqual({ x: 11, y: 2 });
     const bottomRight = flyNovice(q);
     expect(bottomRight.arrival).toEqual(steeredArrival(q, MARKER_CENTER_COL, 118));
