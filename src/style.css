@@ -109,7 +109,7 @@ canvas {
   position: absolute;
   z-index: 10;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
   gap: calc(var(--k, 4px) * 16);
   transition: opacity 0.8s ease;

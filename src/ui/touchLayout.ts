@@ -1,7 +1,7 @@
 /**
  * Where the touch controls go (OVERHAUL_PLAN Part 4 bend 1: touch on mobile).
  *
- * The controls never cover the game: the 160 × 123 frame gives up whole-number scale steps
+ * The controls never cover the game: the 160 × 110.5 frame gives up whole-number scale steps
  * until the controls fit beside it (side columns, landscape-like screens) or under it (a band,
  * portrait-like screens), whichever leaves the bigger frame. The playfield centre and the panel
  * readouts are therefore always clear.
@@ -15,7 +15,7 @@
  *
  * All sizes are CSS pixels; the frame's scale `k` is in device pixels so it stays a whole number.
  */
-import { FRAME_LINES, FRAME_W } from '../render/Renderer';
+import { FRAME_LINES, FRAME_W, frameHeight } from '../render/Renderer';
 import type { Stick } from '../sim/motion';
 import type { Action } from '../input/Input';
 
@@ -79,7 +79,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 /** Frame size in CSS pixels at device scale k. */
 function frameCss(k: number, dpr: number): { w: number; h: number } {
-  return { w: (FRAME_W * k) / dpr, h: (FRAME_LINES * k) / dpr };
+  return { w: (FRAME_W * k) / dpr, h: frameHeight(k) / dpr };
 }
 
 /** Side columns: the frame centred, keys at the top of each column, stick and FIRE at the bottom. */

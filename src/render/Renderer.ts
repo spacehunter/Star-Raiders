@@ -29,11 +29,23 @@ import { SCAN_HEADER, type ScanPicture } from './scan';
 import { placeSprite, placeStarbase, SHAPE, shapeColor, type ShapeType, type SpritePlacement } from './sprites';
 
 export const FRAME_W = PLAYFIELD_W;
-export const PANEL_LINES = 23;
-export const FRAME_LINES = PLAYFIELD_H + PANEL_LINES; // 123
+/**
+ * The control panel band in scanlines (R: DLSTFRAG L10417–10422): BLK1, a GRAPHICS 1 row (8
+ * scanlines), BLK3, a GRAPHICS 1 row, BLK1 = 21 scanlines. Each text row is one CHARSET glyph
+ * tall, 8 scanlines, the same height as the title line's letters.
+ */
+export const PANEL_SCANLINES = 21;
+/** The band in playfield rows (2 scanlines each): 10.5. */
+export const PANEL_LINES = PANEL_SCANLINES / 2;
+/**
+ * The frame: the 100-row playfield and the band, 221 scanlines, the height of the ROM's whole
+ * picture with the panel shown (16 blank + 92 GRAPHICS 7 rows + the 21-scanline band).
+ */
+export const FRAME_SCANLINES = PLAYFIELD_H * 2 + PANEL_SCANLINES; // 221
+export const FRAME_LINES = FRAME_SCANLINES / 2; // 110.5
 const PANEL_TOP = PLAYFIELD_H;
-/** Top rows of the panel's two text rows, inside the band (3 blank, 8, 1 blank, 8, 3 blank). */
-export const PANEL_ROW_TOPS = [3, 12] as const;
+/** Top scanlines of the panel's two text rows, inside the band (1 blank, 8, 3 blank, 8, 1 blank). */
+export const PANEL_ROW_TOPS = [1, 12] as const;
 /** Characters per text line (ROM text mode: 20 × 8 pixels). */
 export const TEXT_COLUMNS = 20;
 
@@ -52,7 +64,12 @@ export const AFT_HEADER = '      AFT VIEW';
  */
 export const SAFE_MARGIN = 0.02;
 
-/** Whole-number scale of the 160 × 123 frame that fits the viewport inside the safe margin. */
+/** Device pixels of a frame at scale k (k per playfield row, so k/2 per scanline). */
+export function frameHeight(k: number): number {
+  return Math.round((FRAME_SCANLINES * k) / 2);
+}
+
+/** Whole-number scale of the 160 × 110.5 frame that fits the viewport inside the safe margin. */
 export function frameScale(viewW: number, viewH: number): number {
   const m = 2 * Math.round(SAFE_MARGIN * Math.min(viewW, viewH));
   return Math.max(1, Math.floor(Math.min((viewW - m) / FRAME_W, (viewH - m) / FRAME_LINES)));
@@ -76,7 +93,7 @@ export function frameRect(viewW: number, viewH: number): FrameRect {
   if (o) return o;
   const k = frameScale(viewW, viewH);
   const w = FRAME_W * k;
-  const h = FRAME_LINES * k;
+  const h = frameHeight(k);
   return { x: Math.floor((viewW - w) / 2), y: Math.floor((viewH - h) / 2), w, h, k };
 }
 
@@ -273,7 +290,7 @@ export class Renderer {
   public readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   /**
-   * The frame at native resolution, 160 × 123, stored with two lines per row so sprites can use
+   * The frame at native resolution, 160 × 110.5 rows, stored with two lines per row so sprites can use
    * the Player/Missile scanline (half a playfield row). Drawing uses playfield coordinates.
    */
   private readonly frame: HTMLCanvasElement;
@@ -288,7 +305,7 @@ export class Renderer {
     this.ctx = this.canvas.getContext('2d')!;
     this.frame = document.createElement('canvas');
     this.frame.width = FRAME_W;
-    this.frame.height = FRAME_LINES * 2;
+    this.frame.height = FRAME_SCANLINES;
     this.fctx = this.frame.getContext('2d')!;
     this.fctx.setTransform(1, 0, 0, 2, 0, 0);
   }
@@ -499,12 +516,12 @@ export class Renderer {
       let col = 0;
       for (const [text, color] of parts) {
         this.fctx.fillStyle = color;
-        drawPanelText((x, y, w, h) => this.fctx.fillRect(x, y, w, h), text, col, top);
+        drawPanelText((x, y, w, h) => this.fctx.fillRect(x, y, w, h), text, col, top, 0.5);
         col += text.length * GLYPH_COLUMNS;
       }
     };
-    line(row1, PANEL_TOP + PANEL_ROW_TOPS[0]);
-    line(row2, PANEL_TOP + PANEL_ROW_TOPS[1]);
+    line(row1, PANEL_TOP + PANEL_ROW_TOPS[0] / 2);
+    line(row2, PANEL_TOP + PANEL_ROW_TOPS[1] / 2);
   }
 
   /** Scale the native frame onto the screen canvas by a whole number, centred. */
@@ -521,13 +538,13 @@ export class Renderer {
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, cw, ch);
-    ctx.drawImage(this.frame, 0, 0, FRAME_W, FRAME_LINES * 2, r.x, r.y, r.w, r.h);
+    ctx.drawImage(this.frame, 0, 0, FRAME_W, FRAME_SCANLINES, r.x, r.y, r.w, r.h);
     if (this.crt && r.k >= 2) {
       // Two scanlines per pixel row like the Atari's: darken the bottom of each half row.
       ctx.fillStyle = 'rgba(0,0,0,0.42)';
       const half = r.k / 2;
       const gap = Math.max(1, Math.floor(r.k / 6));
-      for (let line = 0; line < FRAME_LINES * 2; line++) {
+      for (let line = 0; line < FRAME_SCANLINES; line++) {
         ctx.fillRect(r.x, Math.round(r.y + (line + 1) * half) - gap, r.w, gap);
       }
     }

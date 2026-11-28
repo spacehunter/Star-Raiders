@@ -11,7 +11,7 @@
 import type { Action } from '../input/Input';
 import type { Stick } from '../sim/motion';
 import { getSettings, onSettingsChange } from '../core/settings';
-import { setFrameOverride, type FrameRect } from '../render/Renderer';
+import { FRAME_W, frameHeight, setFrameOverride, type FrameRect } from '../render/Renderer';
 import { ROM_RGB } from '../render/palette';
 import { textCanvas } from './pixelText';
 import { stickFromOffset, TOUCH_KEYS, touchLayout, type Box, type Circle, type TouchLayout } from './touchLayout';
@@ -135,7 +135,7 @@ export class TouchControls {
     const dpr = window.devicePixelRatio || 1;
     const l = touchLayout(viewW / dpr, viewH / dpr, dpr);
     const f = l.frame;
-    return { x: Math.round(f.x * dpr), y: Math.round(f.y * dpr), w: 160 * f.k, h: 123 * f.k, k: f.k };
+    return { x: Math.round(f.x * dpr), y: Math.round(f.y * dpr), w: FRAME_W * f.k, h: frameHeight(f.k), k: f.k };
   };
 
   private build(notify: boolean): void {
