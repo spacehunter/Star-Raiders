@@ -286,13 +286,13 @@ export function renderProgram(program: Program, sampleRate: number, poly = new P
 
 /**
  * Debrief teletype (bend 6, not in the ROM): one key of a 1970s terminal printing a reply. Every
- * printed character is the same short, soft, low POKEY beep (Alien's MOTHER, not a melody): a
- * pure tone at AUDF $60 (≈330 Hz, the ROM's low red-alert tone), volume 6, 5, 3 over 3 TICKs
+ * printed character is the same short, clear, low POKEY beep (Alien's MOTHER, not a melody): a
+ * pure tone at AUDF $60 (≈330 Hz, the ROM's low red-alert tone), volume 12, 11, 8 over 3 TICKs
  * (50 ms), no noise click. Each key cuts the last, like a print head. A space prints silently.
  */
 export const TELETYPE_KEY_AUDF = 0x60;
 /** AUDC volume per TICK of one key's beep. */
-export const TELETYPE_KEY_ENVELOPE: readonly number[] = [6, 5, 3];
+export const TELETYPE_KEY_ENVELOPE: readonly number[] = [12, 11, 8];
 
 export function teletypeKeyProgram(ch: string): Program {
   if (!ch.trim()) return [];

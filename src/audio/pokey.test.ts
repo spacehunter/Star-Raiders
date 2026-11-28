@@ -379,7 +379,7 @@ describe('AudioContext lifecycle', () => {
 });
 
 describe('Bend 6: debrief teletype sounds', () => {
-  it('every printed character is the same short, soft, low ≈330 Hz beep; a space is silent', () => {
+  it('every printed character is the same short, clear, low ≈330 Hz beep; a space is silent', () => {
     expect(teletypeKeyProgram(' ')).toEqual([]);
     const progs = 'STARFLEET-0123+:'.split('').map((c) => teletypeKeyProgram(c));
     // One pitch for every character (Joe: no random tones), the same beep every time.
@@ -389,7 +389,7 @@ describe('Bend 6: debrief teletype sounds', () => {
     expect(near(toneHz(p[0][0].audf), 330)).toBe(true);
     expect(p.every((t) => t.length === 1 && (t[0].audc & 0xf0) === DIST_PURE)).toBe(true);
     const vols = p.map((t) => t[0].audc & 0x0f);
-    expect(Math.max(...vols)).toBeLessThanOrEqual(6);
+    expect(Math.max(...vols)).toBe(12); // Joe: the volume-6 cut was too soft
     expect(p.length * TICK_SECONDS).toBeLessThan(0.06);
   });
 
