@@ -14,7 +14,7 @@ import { getSettings, onSettingsChange } from '../core/settings';
 import { FRAME_W, frameHeight, setFrameOverride, type FrameRect } from '../render/Renderer';
 import { ROM_RGB } from '../render/palette';
 import { textCanvas } from './pixelText';
-import { stickFromOffset, TOUCH_KEYS, touchLayout, type Box, type Circle, type TouchLayout } from './touchLayout';
+import { stickFromOffset, stickVector, TOUCH_KEYS, touchLayout, type Box, type Circle, type TouchLayout } from './touchLayout';
 
 export interface TouchHost {
   /** A mission screen is up (playing, paused or in its end sequence): make room for the controls. */
@@ -22,7 +22,8 @@ export interface TouchHost {
   /** The controls can be used now (a mission running, not paused, not ending). */
   controlsLive(): boolean;
   press(action: Action): void;
-  stick(s: Stick): void;
+  /** The digital stick, and the analogue push the Galactic Chart cursor uses (−1..+1 per axis). */
+  stick(s: Stick, analog: { x: number; y: number }): void;
   /** The engine speed key (0–9) chosen now. */
   speed(): number;
 }
@@ -268,7 +269,7 @@ export class TouchControls {
     const d = Math.hypot(dx, dy);
     const m = d > r * 0.6 ? (r * 0.6) / d : 1;
     if (this.knobEl) this.knobEl.style.transform = `translate(${dx * m}px, ${dy * m}px)`;
-    this.host.stick(stickFromOffset(dx, dy, r));
+    this.host.stick(stickFromOffset(dx, dy, r), stickVector(dx, dy, r));
   };
 
   private onStickUp = (e: PointerEvent): void => {
@@ -281,7 +282,7 @@ export class TouchControls {
     this.stickPointer = null;
     this.stickEl?.classList.remove('down');
     if (this.knobEl) this.knobEl.style.transform = '';
-    this.host.stick({ x: 0, y: 0 });
+    this.host.stick({ x: 0, y: 0 }, { x: 0, y: 0 });
   }
 
   dispose(): void {

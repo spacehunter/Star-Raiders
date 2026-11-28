@@ -9,10 +9,16 @@
  *   TARGETS:n  DC:PESCLR
  *   STAR DATE:00.00
  *
- * Drawn on one canvas, and only when something it shows has changed (not every frame).
+ * The chart is drawn on one canvas, only when something it shows has changed. The two dots are
+ * the ROM's PLAYER3/4 markers (sim/chartCursor.ts): a 2 × 2 dot whose pixels are scrambled with
+ * RANDOM every game loop, our position in a random colour each loop, the cursor in light pink $5E.
+ * They are drawn on a second canvas on top, once per loop.
  */
 import { drawText, GLYPH_COLUMNS, GLYPH_ROWS } from '../render/font';
-import { CHART_COLORS } from '../render/palette';
+import { atariColor, CHART_COLORS, ROM_RGB } from '../render/palette';
+import { createRng, getSeed, type RandomFn } from '../core/rng';
+import { ARRIVAL_MARKER_COLOR, markerLook, markerOrigin } from '../sim/chartCursor';
+import type { ChartPoint } from '../sim/hyperwarp';
 import { SUBSYSTEMS, SUBSYSTEM_LETTER, type DamageStatus, type SubsystemStatus } from '../rules/damage';
 import { GALAXY_COLUMNS, GALAXY_ROWS, type SectorInfo, type SectorPos } from '../sim/galaxy';
 
@@ -82,6 +88,10 @@ export interface ChartData {
   sectors: () => readonly SectorInfo[];
   player: SectorPos;
   cursor: SectorPos;
+  /** WARPDEPRCOLUMN/ROW: our position in PM pixels (the PLAYER3 marker). */
+  playerPoint?: ChartPoint;
+  /** WARPARRVCOLUMN/ROW: the destination cursor in PM pixels (the PLAYER4 marker). */
+  cursorPoint?: ChartPoint;
   /** WARP ENERGY in energy units (CALCWARP × 10). */
   warpEnergy: number;
   /** TARGETS: Zylons in the cursor sector. */
@@ -130,10 +140,24 @@ const FOOTER_PX = 3;
 const FOOTER_Y = GRID_Y + GALAXY_ROWS * CELL + 5 * U;
 const FOOTER_PITCH = 8 * U;
 
+/** The whole 2 × 2 marker dot. */
+const FULL_DOT: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [1, 1]];
+
+/** A sector's ROM start point inside it ($43, $47 → column 3, row 7) when only the sector is known. */
+function centrePoint(s: SectorPos): ChartPoint {
+  return { col: s.x * 8 + 3, row: s.y * 16 + 7 };
+}
+
 export class GalacticChart {
   private readonly root: HTMLDivElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
+  /** The two markers, redrawn every game loop on top of the chart. */
+  private readonly markerCanvas: HTMLCanvasElement;
+  private readonly markerCtx: CanvasRenderingContext2D;
+  /** RANDOM for the markers' sparkle: its own stream, so it never shifts the game's replay. */
+  private readonly sparkle: RandomFn = createRng((getSeed() ^ 0x5eed) >>> 0);
+  private markerKey = '';
   private isVisible = false;
   private lastKey = '';
   private last: ChartData | null = null;
@@ -158,8 +182,13 @@ export class GalacticChart {
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas.style, { width: '100%', height: '100%', display: 'block' });
     this.root.appendChild(this.canvas);
+    this.markerCanvas = document.createElement('canvas');
+    this.markerCanvas.className = 'galactic-chart-markers';
+    Object.assign(this.markerCanvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', pointerEvents: 'none' });
+    this.root.appendChild(this.markerCanvas);
     container.appendChild(this.root);
     this.ctx = this.canvas.getContext('2d')!;
+    this.markerCtx = this.markerCanvas.getContext('2d')!;
     window.addEventListener('resize', this.onResize);
   }
 
@@ -167,6 +196,7 @@ export class GalacticChart {
     this.isVisible = true;
     this.root.style.display = 'block';
     this.lastKey = ''; // force a draw at the new size
+    this.markerKey = '';
   }
 
   public hide(): void {
@@ -211,11 +241,71 @@ export class GalacticChart {
       this.canvas.clientWidth,
       this.canvas.clientHeight,
     ].join('|');
+    const mk = this.pointsKey(d);
+    if (mk !== this.markerKey) this.drawMarkers(d);
     if (key === this.lastKey) return false;
     this.lastKey = key;
     this.draw(d);
+    this.drawMarkers(d);
     this.renders++;
     return true;
+  }
+
+  /** Marker loops drawn so far (debug/evidence). */
+  public markerLoops = 0;
+
+  /**
+   * One game loop of the markers (R: GAMELOOP steps 6 and 15): new RANDOM pixels and colours for
+   * both dots, drawn at their last known points.
+   */
+  public markersLoop(): void {
+    if (!this.isVisible || !this.last) return;
+    this.markerLoops++;
+    this.drawMarkers(this.last, true);
+  }
+
+  private pointsKey(d: ChartData): string {
+    const p = d.playerPoint ?? centrePoint(d.player);
+    const c = d.cursorPoint ?? centrePoint(d.cursor);
+    return [p.col, p.row, c.col, c.row, this.markerCanvas.clientWidth, this.markerCanvas.clientHeight].join('|');
+  }
+
+  /** The two dots: our position (PLAYER3) and the destination cursor (PLAYER4), §8, §17.5. */
+  private drawMarkers(d: ChartData, scramble = false): void {
+    this.markerKey = this.pointsKey(d);
+    const g = this.fit(this.markerCanvas);
+    const ctx = this.markerCtx;
+    ctx.clearRect(0, 0, this.markerCanvas.width, this.markerCanvas.height);
+    const plot = (x: number, y: number, w: number, h: number) => {
+      const x0 = Math.round(g.ox + x * g.f);
+      const y0 = Math.round(g.oy + y * g.f);
+      ctx.fillRect(x0, y0, Math.max(1, Math.round(g.ox + (x + w) * g.f) - x0), Math.max(1, Math.round(g.oy + (y + h) * g.f) - y0));
+    };
+    const markers: Array<[ChartPoint, number | undefined]> = [
+      [d.playerPoint ?? centrePoint(d.player), undefined], // PLAYER3: random colour every loop
+      [d.cursorPoint ?? centrePoint(d.cursor), ARRIVAL_MARKER_COLOR], // PLAYER4: COLPF3 = $5E
+    ];
+    for (const [p, fixed] of markers) {
+      // Until the first loop (a fresh draw), show the whole dot.
+      const look = scramble ? markerLook(() => Math.floor(this.sparkle() * 256), fixed) : { color: fixed ?? 0x0e, pixels: FULL_DOT };
+      const o = markerOrigin(p);
+      ctx.fillStyle = look.color === ARRIVAL_MARKER_COLOR ? ROM_RGB.$5E : atariColor(look.color);
+      // One PM column is one chart ROM pixel (U); one single-line PM row is half of one.
+      for (const [c, r] of look.pixels) plot(GRID_X + (o.col + c) * U, GRID_Y + ((o.row + r) * U) / 2, U, U / 2);
+    }
+  }
+
+  /** Size a canvas to its box at the device pixel ratio; the chart's scale and offset in it. */
+  private fit(canvas: HTMLCanvasElement): { f: number; ox: number; oy: number } {
+    const dpr = window.devicePixelRatio || 1;
+    const cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    const f = Math.min(cw / W, ch / H);
+    return { f, ox: (cw - W * f) / 2, oy: (ch - H * f) / 2 };
   }
 
   private onResize = (): void => {
@@ -224,16 +314,9 @@ export class GalacticChart {
   };
 
   private draw(d: ChartData): void {
-    const dpr = window.devicePixelRatio || 1;
-    const cw = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
-    const ch = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
-    if (this.canvas.width !== cw || this.canvas.height !== ch) {
-      this.canvas.width = cw;
-      this.canvas.height = ch;
-    }
-    const f = Math.min(cw / W, ch / H);
-    const ox = (cw - W * f) / 2;
-    const oy = (ch - H * f) / 2;
+    const { f, ox, oy } = this.fit(this.canvas);
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
     const ctx = this.ctx;
     const plot = (x: number, y: number, w: number, h: number) => {
       const x0 = Math.round(ox + x * f);
@@ -277,11 +360,7 @@ export class GalacticChart {
       }
     }
 
-    // Two dots: present position and hyperwarp destination (§8)
-    ctx.fillStyle = CHART_COLORS.dot;
-    for (const p of [d.player, d.cursor]) {
-      plot(GRID_X + p.x * CELL + 4 * U, GRID_Y + p.y * CELL + 3 * U, 2 * U, 2 * U);
-    }
+    // The two dots (present position and hyperwarp destination, §8) are on the marker canvas.
 
     // Footer (§8, colours §17.3 / §17.13)
     const [l1, l2, l3] = footerLines(d);

@@ -4,6 +4,7 @@ import { Input, type Action } from '../input/Input';
 import { PokeySynth, barrelPan, panFor, type SoundEvent } from '../audio/pokey';
 import { ControlPanel, type TrackedPosition } from '../ui/ControlPanel';
 import { GalacticChart } from '../views/GalacticChart';
+import { ChartCursorMover, type ChartStick } from '../sim/chartCursor';
 import { createRng, getSeed, random } from '../core/rng';
 import { getSettings, onSettingsChange, updateSettings, type Settings } from '../core/settings';
 import { SimClock, type LoopEvents } from '../core/clock';
@@ -61,6 +62,10 @@ export interface GameDebugApi {
   toFleetTick(n?: number): number;
   killSector(): number;
   stick(x: number, y: number): void;
+  /** Hold an analogue push on the chart cursor (−1..+1 per axis; 0, 0 releases it). */
+  chartStick(x: number, y: number): void;
+  /** Place the chart cursor at a PM point (column 0..127, row 0..127), as the stick would. */
+  cursorPoint(col: number, row: number): void;
   press(action: Action): void;
   settings(patch?: Partial<Settings>): Settings;
   redAlert(loops?: number): void;
@@ -164,6 +169,10 @@ export class Game {
   private stick: Stick = STICK_CENTERED;
   /** Debug override of the stick (window.__sr.stick), or null. */
   private debugStick: Stick | null = null;
+  /** Debug: an analogue chart push (−1..+1 per axis) instead of the input's. */
+  private debugChartStick: ChartStick | null = null;
+  /** Banks partial pushes of the chart cursor between loops (R: SELECTWARP). */
+  private readonly chartCursorMover = new ChartCursorMover();
   /** R: REDALERTLIFE — loops left of the red-alert flash. */
   private redAlertLife = 0;
   private hitFlash = 0;
@@ -435,6 +444,14 @@ export class Game {
     this.stick = stick;
     const view = this.gameState.currentView;
 
+    // R: SELECTWARP — in the chart (not in hyperwarp) the stick moves the destination cursor
+    // continuously, a PM pixel at a time; touch and gamepad sticks scale it by their push (§17.5).
+    if (view === ViewMode.GALACTIC_CHART && !this.isHyperwarping) {
+      const push = this.debugChartStick ?? this.input.readChartStick(stick);
+      this.hyperwarp.arrival = this.chartCursorMover.step(this.hyperwarp.arrival, push);
+    }
+    if (view === ViewMode.GALACTIC_CHART) this.galacticChart.markersLoop();
+
     // Velocity steps 1 KM/loop toward the chosen key, or 255 while hyperwarp is engaged (R: UPDPANEL).
     const target = this.isHyperwarping ? WARP_NEW_VELOCITY : VELOCITY_TAB[this.gameState.targetEngineSpeed];
     this.shipVelocity = approachVelocity(this.shipVelocity, target);
@@ -697,6 +714,8 @@ export class Game {
       sectors: () => this.radioFeed.sectors(),
       player: { x: sectorX, y: sectorY },
       cursor: c,
+      playerPoint: this.hyperwarp.departure,
+      cursorPoint: this.hyperwarp.arrival,
       warpEnergy: this.hyperwarp.chartWarpEnergy,
       targets: this.radioFeed.targets(c.x, c.y),
       starDate: this.gameState.starDate,
@@ -706,8 +725,9 @@ export class Game {
   }
 
   /**
-   * Move the hyperwarp destination dot by whole sectors, clamped to the chart. It stays put
-   * while hyperwarp is engaged (R: SELECTWARP).
+   * Put the hyperwarp destination dot in another sector, clamped to the chart, keeping its place
+   * inside the sector (debug and scripted jumps; the stick moves it a pixel at a time in flyLoop).
+   * It stays put while hyperwarp is engaged (R: SELECTWARP).
    */
   private moveChartCursor(dx: number, dy: number): void {
     if (this.isHyperwarping) return;
@@ -716,6 +736,7 @@ export class Game {
       Math.max(0, Math.min(GALAXY_COLUMNS - 1, c.x + dx)),
       Math.max(0, Math.min(GALAXY_ROWS - 1, c.y + dy))
     );
+    this.chartCursorMover.reset();
     this.renderChart();
   }
 
@@ -762,6 +783,7 @@ export class Game {
     this.gameState.shieldsActive = false;
     this.gameState.targetEngineSpeed = DEMO_SPEED_KEY;
     this.debugStick = null;
+    this.debugChartStick = null;
     // The demo flight is quiet: engines off, beeps and the whoosh cut; an explosion (our ship's,
     // or the last Zylon's) plays out under the end sequence.
     this.audio.engine(0);
@@ -938,8 +960,8 @@ export class Game {
   }
 
   /** The on-screen stick (bend 1). */
-  public setTouchStick(stick: Stick): void {
-    this.input.setTouchStick(stick);
+  public setTouchStick(stick: Stick, analog?: ChartStick): void {
+    this.input.setTouchStick(stick, analog);
   }
 
   /**
@@ -1156,16 +1178,10 @@ export class Game {
       case 'LRS':
         return this.switchView(ViewMode.LONG_RANGE_SCAN);
       case 'STICK_LEFT':
-        if (view === ViewMode.GALACTIC_CHART) this.moveChartCursor(-1, 0);
-        return;
       case 'STICK_RIGHT':
-        if (view === ViewMode.GALACTIC_CHART) this.moveChartCursor(1, 0);
-        return;
       case 'STICK_FORWARD':
-        if (view === ViewMode.GALACTIC_CHART) this.moveChartCursor(0, -1);
-        return;
       case 'STICK_BACK':
-        if (view === ViewMode.GALACTIC_CHART) this.moveChartCursor(0, 1);
+        // The chart cursor follows the held stick every loop (flyLoop, R: SELECTWARP), not presses.
         return;
       case 'HYPERWARP':
         // §9: "Make sure you are in the front view (F), then press H."
@@ -1337,6 +1353,8 @@ export class Game {
         surround: this.galaxy.surround,
         galaxyMoveTicks: this.galaxy.moveTicks,
         chartCursor: this.chartCursor,
+        chartCursorPoint: { ...this.hyperwarp.arrival },
+        chartWarpEnergy: this.hyperwarp.chartWarpEnergy,
         chartTitle: this.galacticChart.visible ? this.controlPanel.titleText().trim() || MSG.GALACTIC_CHART : null,
         chartRenders: this.galacticChart.renders,
         manualStepping: !this.gameLoop.running,
@@ -1541,6 +1559,15 @@ export class Game {
       stick: (x: number, y: number) => {
         const d = (v: number) => (v > 0 ? 1 : v < 0 ? -1 : 0) as -1 | 0 | 1;
         this.debugStick = x || y ? { x: d(x), y: d(y) } : null;
+      },
+      chartStick: (x: number, y: number) => {
+        this.debugChartStick = x || y ? { x, y } : null;
+      },
+      cursorPoint: (col: number, row: number) => {
+        if (this.isHyperwarping) return;
+        this.hyperwarp.arrival = { col: col & 0x7f, row: row & 0x7f };
+        this.chartCursorMover.reset();
+        this.renderChart();
       },
       press: (action: Action) => this.input.push(action),
       settings: (patch?: Partial<Settings>) => ({ ...(patch ? updateSettings(patch) : getSettings()) }),

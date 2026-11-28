@@ -38,7 +38,7 @@ class StarRaiders {
       layoutWanted: () => this.mode === 'mission',
       controlsLive: () => this.sessionMode === 'mission' && !this.game.isPaused,
       press: (a) => this.game.pressAction(a),
-      stick: (st) => this.game.setTouchStick(st),
+      stick: (st, analog) => this.game.setTouchStick(st, analog),
       speed: () => this.game.engineKey,
     });
     this.attract = new AttractOverlay(container, { select: () => this.select(), start: () => this.start() });

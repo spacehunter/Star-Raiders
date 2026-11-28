@@ -580,6 +580,14 @@ Values are from the disassembly. Line numbers are in `StarRaiders.source.asm.txt
   view during the jump (not NOVICE) randomises the landing.
 - Abort: any 0–9 key in any phase, −100 energy, `HYPERWARP ABORTED`.
 - Landing nearer the sector's vertical middle gives a tighter cluster of targets (VICINITYMASK).
+- Chart cursor [R: SELECTWARP L7534]: every other loop the stick's direction (−1/0/+1) is added to
+  the arrival column and row, each AND $7F (it wraps round the chart's edges): 1 PM pixel per 2 loops,
+  so a held stick crosses a sector in 16 loops sideways and 32 up/down. The point inside the sector is
+  kept; it is the landing point and part of WARP ENERGY.
+- Chart markers [R: GAMELOOP steps 6, 15]: both are a 2 × 2 PM-pixel dot (two rows of `...##...`)
+  ANDed with RANDOM every loop, so they scramble. Our position (PLAYER3) takes a new random colour
+  every loop; the cursor (PLAYER4, the fifth player) shows COLPF3, which the chart's DLI sets to
+  **$5E light pink**. (Checked frame by frame on the ROM in atari800.)
 
 ### 17.6 Attack computer, lock-on and tracking [R: UPDATTCOMP L4320, TRIGGER L6438]
 - Display: outer box cols 119–148 × rows 70–86 (of a 160×100 field), inner box cols 126–140 × rows
