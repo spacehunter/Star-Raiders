@@ -9,9 +9,13 @@
  * sectors a second up or down. The position inside the sector is kept: it is where the jump lands
  * and part of the WARP ENERGY (§12.3 "null points", §17.5).
  *
+ * Bend (Joe, Nov 28 2026): the remake moves the cursor twice as fast as the ROM, 1 PM pixel every
+ * loop: 60 PM pixels a second, 7.5 sectors a second across and 3.75 up or down. It still moves a
+ * pixel at a time, so the place inside a sector can be picked exactly.
+ *
  * Bend (touch and analogue sticks): a stick pushed part of the way moves the cursor at that
- * fraction of the ROM rate, so a slight push creeps a pixel at a time. A full push, a held key or
- * a D-pad is exactly the ROM rate.
+ * fraction of the full rate, so a slight push creeps a pixel at a time. A full push, a held key or
+ * a D-pad is the full rate.
  *
  * Look (R: GAMELOOP steps 15 and 6): both markers are PLAYERs drawn with the LRS-blip shape cell,
  * two rows of `...##...` (2 PM columns × 2 single-line rows). Each loop the shape bytes are ANDed
@@ -25,7 +29,11 @@
 import type { ChartPoint } from './hyperwarp';
 
 /** R: SELECTWARP — the markers move only when COUNT8 bit 0 is clear: one PM pixel per 2 loops. */
-export const CHART_CURSOR_UNITS_PER_LOOP = 0.5;
+export const CHART_CURSOR_ROM_UNITS_PER_LOOP = 0.5;
+/** Bend: the cursor moves at twice the ROM rate (Joe found the ROM rate too slow). */
+export const CHART_CURSOR_SPEEDUP = 2;
+/** PM pixels the cursor moves per loop at a full push: 1, one pixel every loop. */
+export const CHART_CURSOR_UNITS_PER_LOOP = CHART_CURSOR_ROM_UNITS_PER_LOOP * CHART_CURSOR_SPEEDUP;
 /** R: AND #$7F — chart positions wrap at 128 PM pixels. */
 export const CHART_PM_SIZE = 128;
 
