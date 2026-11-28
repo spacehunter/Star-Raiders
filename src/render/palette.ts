@@ -4,7 +4,7 @@
  */
 export const ROM_RGB = {
   $00: '#000000', // space
-  $AF: '#C8FFE8', // near stars, title line
+  $AF: '#A4E2FF', // near stars, title line (atari800 NTSC palette: a light baby blue)
   $AA: '#7CE0B8', // mid stars, blip, lock marks
   $A6: '#3CA884', // far stars, crosshairs, attack box
   $A0: '#00302A', // shields-on tint
