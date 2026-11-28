@@ -123,7 +123,7 @@ export class GalacticChart {
     this.root = document.createElement('div');
     this.root.className = 'galactic-chart';
     Object.assign(this.root.style, {
-      position: 'fixed',
+      position: 'absolute', // inside #game-container, so it keeps clear of notches and browser bars
       inset: '0',
       // Above the panel's message overlay (1000): on the chart, messages use the title band.
       zIndex: '1100',

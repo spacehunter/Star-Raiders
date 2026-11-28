@@ -3,7 +3,7 @@
  * by whole numbers with `image-rendering: pixelated`, so menus and cards look like the screen
  * behind them and render the same in every browser and in the headless capture (no web font).
  */
-import { drawText, GLYPH_COLUMNS } from '../render/font';
+import { drawRomText, drawText, GLYPH_COLUMNS } from '../render/font';
 import { frameScale } from '../render/Renderer';
 
 /** One run of text in one colour. */
@@ -16,7 +16,10 @@ export const LINE_PX = 10;
 /** The CSS pixel size of one overlay pixel: half the game frame's scale, at least 1. */
 export function overlayScale(): number {
   const dpr = window.devicePixelRatio || 1;
-  const k = frameScale(window.innerWidth * dpr, window.innerHeight * dpr);
+  const box = document.getElementById('game-container');
+  const w = box?.clientWidth || window.innerWidth;
+  const h = box?.clientHeight || window.innerHeight;
+  const k = frameScale(w * dpr, h * dpr);
   return Math.max(1, Math.round(k / 2)) / dpr;
 }
 
@@ -61,14 +64,20 @@ export function textCanvas(lines: readonly PixelLine[], opts: { cols?: number; p
  * A touch-friendly button whose label is pixel text. It never takes focus, so Enter and Tab keep
  * meaning START and SELECT, and it fires on click (mouse, pen and touch taps alike).
  */
-export function pixelButton(label: string, color: string, onPress: () => void, className = ''): HTMLButtonElement {
+export function pixelButton(
+  label: string,
+  color: string,
+  onPress: () => void,
+  className = '',
+  content: HTMLCanvasElement = textCanvas([[[label, color]]])
+): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.tabIndex = -1;
   btn.className = `pixel-btn ${className}`.trim();
   btn.setAttribute('aria-label', label);
   btn.dataset.label = label;
-  btn.appendChild(textCanvas([[[label, color]]]));
+  btn.appendChild(content);
   btn.addEventListener('mousedown', (e) => e.preventDefault());
   btn.addEventListener('click', (e) => {
     e.preventDefault();
@@ -76,4 +85,19 @@ export function pixelButton(label: string, color: string, onPress: () => void, c
     onPress();
   });
   return btn;
+}
+
+/**
+ * Title-line text: the Atari OS ROM font as one GRAPHICS 1 row, 8 canvas pixels per character
+ * and one per scanline. Shown at k wide and k/2 tall per pixel it matches the game's title line.
+ */
+export function romTextCanvas(text: string, color: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pixel-text';
+  canvas.width = text.length * 8;
+  canvas.height = 8;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = color;
+  drawRomText((x, y, w, h) => ctx.fillRect(x, y, w, h), text, 0, 0);
+  return canvas;
 }

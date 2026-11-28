@@ -18,7 +18,7 @@
  * margin, and letterboxed or pillarboxed, never stretched. The optional CRT filter darkens a
  * line between pixel rows; it is off by default.
  */
-import { drawPanelText, drawText, GLYPH_COLUMNS } from './font';
+import { drawPanelText, drawRomText, GLYPH_COLUMNS } from './font';
 import { ROM_RGB, atariColor } from './palette';
 import { PLAYFIELD_H, PLAYFIELD_W, projectPoint, type SpaceView } from './projection';
 import { starColor, type Star } from './starfield';
@@ -63,6 +63,19 @@ export function frameRect(viewW: number, viewH: number): { x: number; y: number;
   const w = FRAME_W * k;
   const h = FRAME_LINES * k;
   return { x: Math.floor((viewW - w) / 2), y: Math.floor((viewH - h) / 2), w, h, k };
+}
+
+/**
+ * The pixels of a title/header line in frame units (columns, playfield rows): an ANTIC GRAPHICS 1
+ * row (R: DLSTFRAG L10417–10448), so each font pixel is one colour clock wide and one scanline
+ * (half a playfield row) tall, in the Atari OS ROM font the ROM switches to for this line
+ * (font.ts ROM_OS_FONT). `row` is where the 8-scanline character row starts. Text is cut at 20
+ * characters.
+ */
+export function lineTextRects(text: string, row: number): Array<[x: number, y: number, w: number, h: number]> {
+  const out: Array<[number, number, number, number]> = [];
+  drawRomText((x, y, w, h) => out.push([x, y, w, h]), text.slice(0, TEXT_COLUMNS), 0, row, 0.5);
+  return out;
 }
 
 export type SpaceObjectKind = 'fighter' | 'cruiser' | 'basestar' | 'starbase' | 'transferVessel' | 'photon' | 'zylonTorpedo' | 'meteor' | 'warpMarker';
@@ -337,7 +350,7 @@ export class Renderer {
     const title = f.view === 'AFT' ? AFT_HEADER : f.title;
     if (title) {
       this.fctx.fillStyle = pf2;
-      drawText((x, y, w, h) => this.fctx.fillRect(x, y, w, h), title.slice(0, TEXT_COLUMNS), 0, zone.textLine, 1);
+      this.drawLineText(title, zone.textLine);
     }
 
     // PLAYER sprites lie over the playfield and the title line (§18.3), far ones first.
@@ -357,12 +370,20 @@ export class Renderer {
     const zone = TITLE_ZONE.AFT;
     this.rect(0, zone.firstRow, FRAME_W, zone.rows, bg);
     this.fctx.fillStyle = pf2;
-    drawText((x, y, w, h) => this.fctx.fillRect(x, y, w, h), SCAN_HEADER.slice(0, TEXT_COLUMNS), 0, zone.textLine, 1);
+    this.drawLineText(SCAN_HEADER, zone.textLine);
     // Blips are PLAYERs: over the playfield and the header.
     for (const b of f.picture.blips) {
       this.drawSprite({ type: SHAPE.PHOTON, range: 13, cell: 6, col: b.col, line: b.line, rows: b.rows, color: b.color });
     }
     this.drawPanel(f.panel);
+  }
+
+  /**
+   * A title/header line as the ROM shows it (see lineTextRects): the wide, low letters of the
+   * original, 20 characters of 8 colour clocks by 8 scanlines.
+   */
+  private drawLineText(text: string, row: number): void {
+    for (const [x, y, w, h] of lineTextRects(text, row)) this.fctx.fillRect(x, y, w, h);
   }
 
   /** One sprite, one scanline (half a playfield row) per byte, clipped to the playfield. */

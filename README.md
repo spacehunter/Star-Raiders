@@ -50,11 +50,13 @@ npm run capture    # the 8 standard screenshots (see below)
 | - / = | Volume down / up, 0–10 (saved; also turns the sound back on) |
 
 There is no title screen: power-on is the attract mode, a demo flight with `NOVICE MISSION` /
-`STAR RAIDERS` / `COPYRIGHT ATARI 1979` on the title line. Nine idle minutes return to it. After a
+`STAR RAIDERS` / `COPYRIGHT ATARI 1979` on the title line, as the 1979 cartridge booted. The only
+addition is a quiet `SELECT  START` pair on the empty panel band for touch screens; it fades after a
+few seconds and comes back on any tap, mouse move or key. Nine idle minutes return to it. After a
 mission the end sequence plays on the title line, then a debrief card shows the score breakdown and
 the last ranks (kept in localStorage).
 
-Attract-mode options (also `?stars=enhanced&crt=1&wasd=1&mouse=1` in the URL), all off by default:
+Pause-menu options (also `?stars=enhanced&crt=1&wasd=1&mouse=1` in the URL), all off by default:
 **Stars** Classic (12, as the ROM) or Enhanced (48); **CRT** scanline filter; **WASD** steering (then
 the aft view is R and shields Q); **Mouse** steering with pointer lock (click the screen; click fires).
 
