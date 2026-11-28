@@ -285,14 +285,16 @@ export function renderProgram(program: Program, sampleRate: number, poly = new P
 }
 
 /**
- * Debrief teletype (bend 6, not in the ROM): one key of a 1970s terminal printing a reply. Each
- * printed character is a short POKEY chirp, a pure tone with a noise click on a second channel,
- * 3 TICKs (50 ms) and fading; its pitch steps with the character (AUDF $16–$1D, ≈1.4–1.1 kHz) so a
- * line chatters like MOTHER in Alien rather than droning on one note. A space prints silently.
+ * Debrief teletype (bend 6, not in the ROM): one key of a 1970s terminal printing a reply. Every
+ * printed character is the same short, steady POKEY beep (Alien's MOTHER, not a melody): a pure
+ * tone at AUDF $17 (≈1330 Hz) with a noise click on a second channel, 3 TICKs (50 ms), fading.
+ * A space prints silently.
  */
+export const TELETYPE_KEY_AUDF = 0x17;
+
 export function teletypeKeyProgram(ch: string): Program {
   if (!ch.trim()) return [];
-  const audf = 0x16 + ((ch.charCodeAt(0) * 5) % 8);
+  const audf = TELETYPE_KEY_AUDF;
   return [
     [reg(audf, DIST_PURE, 7), reg(0x02, DIST_NOISE, 4)],
     [reg(audf, DIST_PURE, 5), OFF],
@@ -522,7 +524,7 @@ export class PokeySynth {
   public teletype(sound: TeletypeSound, ch = '', opts: { when?: number; delay?: number } = {}): PlayResult {
     if (sound === 'teletypeKey' && !ch.trim()) return 'silent';
     if (opts.delay && this.ctx) opts = { when: this.now() + opts.delay };
-    const key = sound === 'teletypeKey' ? `key:${ch}` : 'return';
+    const key = sound === 'teletypeKey' ? 'key' : 'return';
     return this.playOn('teletype', 0, sound, () => {
       const ctx = this.ctx!;
       let buf = this.teletypeBuffers.get(key);

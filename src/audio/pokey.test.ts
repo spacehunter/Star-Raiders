@@ -379,7 +379,7 @@ describe('AudioContext lifecycle', () => {
 });
 
 describe('Bend 6: debrief teletype sounds', () => {
-  it('a printed character is a short POKEY chirp (≈1.1–1.4 kHz tone plus a noise click); a space is silent', () => {
+  it('every printed character is the same short ≈1330 Hz POKEY beep plus a noise click; a space is silent', () => {
     for (const ch of 'STAR FLEET 0123456789+-:') {
       const p = teletypeKeyProgram(ch);
       if (ch === ' ') {
@@ -393,8 +393,8 @@ describe('Bend 6: debrief teletype sounds', () => {
       expect(p[0][0].audc & 0xf0).toBe(DIST_PURE);
       expect(p[0][1].audc & 0xf0).toBe(DIST_NOISE);
     }
-    // The pitch follows the character, so a line chatters instead of droning.
-    expect(new Set('ABCDEFGH'.split('').map((c) => teletypeKeyProgram(c)[0][0].audf)).size).toBeGreaterThan(4);
+    // One steady pitch for every character (Joe: no random tones), the one the dashes had.
+    expect(new Set('ABCDEFGH-0123+:'.split('').map((c) => teletypeKeyProgram(c)[0][0].audf))).toEqual(new Set([0x17]));
   });
 
   it('the carriage-return tick is soft, low noise', () => {
