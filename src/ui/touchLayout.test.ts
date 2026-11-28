@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { circleBox, overlaps, STICK_DEADZONE, stickFromOffset, TOUCH_KEYS, touchLayout, type Box, type TouchLayout } from './touchLayout';
-import { FRAME_LINES, FRAME_W } from '../render/Renderer';
+import { FRAME_W, frameHeight } from '../render/Renderer';
 import { moveInShipFrame } from '../sim/motion';
 import { projectPoint } from '../render/projection';
 
@@ -36,7 +36,7 @@ describe('touch layout (bend 1)', () => {
       const f = l.frame;
       expect(Number.isInteger(f.k)).toBe(true);
       expect(f.w).toBeCloseTo((FRAME_W * f.k) / dpr);
-      expect(f.h).toBeCloseTo((FRAME_LINES * f.k) / dpr);
+      expect(f.h).toBeCloseTo(frameHeight(f.k) / dpr);
       expect(f.x).toBeGreaterThanOrEqual(0);
       expect(f.y).toBeGreaterThanOrEqual(0);
       expect(f.x + f.w).toBeLessThanOrEqual(w + 0.01);

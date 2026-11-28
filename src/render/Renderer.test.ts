@@ -1,32 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { ROM_RGB } from './palette';
-import { ROM_OS_FONT, romGlyph } from './font';
-import { backgroundColors, crosshairRects, FRAME_LINES, FRAME_W, frameRect, lineTextRects, PANEL_LINES, PANEL_ROW_TOPS, SAFE_MARGIN } from './Renderer';
+import { drawPanelText, ROM_OS_FONT, romGlyph } from './font';
+import { backgroundColors, crosshairRects, FRAME_LINES, FRAME_SCANLINES, FRAME_W, frameRect, lineTextRects, PANEL_LINES, PANEL_ROW_TOPS, PANEL_SCANLINES, SAFE_MARGIN } from './Renderer';
 
-// OVERHAUL_PLAN Phase 3/4 + Part 4 bends 2 and 4: 160 × 100 playfield and the 23-row panel band
-// at a crisp whole-number scale inside a safe margin.
+// OVERHAUL_PLAN Phase 3/4 + Part 4 bends 2 and 4: 160 × 100 playfield and the ROM's 21-scanline
+// panel band at a crisp whole-number scale inside a safe margin.
 describe('frame scaling and letterboxing', () => {
-  it('is a 160-wide frame of 123 rows (playfield 100 + panel band 23)', () => {
+  it('is a 160-wide frame of 221 scanlines (playfield 200 + panel band 21)', () => {
     expect(FRAME_W).toBe(160);
-    expect(FRAME_LINES).toBe(123);
-    expect(PANEL_LINES).toBe(23);
+    expect(FRAME_SCANLINES).toBe(221);
+    expect(FRAME_LINES).toBe(110.5);
+    expect(PANEL_SCANLINES).toBe(21);
+    expect(PANEL_LINES).toBe(10.5);
   });
 
-  it('panel rows sit like the manual HUD strip photo: 3 blank, 8, 1 blank, 8, 3 blank', () => {
-    expect(PANEL_ROW_TOPS).toEqual([3, 12]);
-    expect(PANEL_LINES - (PANEL_ROW_TOPS[1] + 8)).toBe(3);
+  // R: DLSTFRAG L10417–10422: $8D GR7+DLI, $00 BLK1, $46 GR1 @ PANELTXT, $20 BLK3, $06 GR1, $00 BLK1.
+  it('panel rows sit like the ROM display list: 1 blank, 8, 3 blank, 8, 1 blank scanlines', () => {
+    expect(PANEL_ROW_TOPS).toEqual([1, 12]);
+    expect(PANEL_ROW_TOPS[1] - (PANEL_ROW_TOPS[0] + 8)).toBe(3);
+    expect(PANEL_SCANLINES - (PANEL_ROW_TOPS[1] + 8)).toBe(1);
+  });
+
+  it('panel glyphs are 8 scanlines tall, the same as the title line letters', () => {
+    const rects: Array<[number, number, number, number]> = [];
+    drawPanelText((x, y, w, h) => rects.push([x, y, w, h]), '8', 0, 0, 0.5);
+    const top = Math.min(...rects.map((r) => r[1]));
+    const bottom = Math.max(...rects.map((r) => r[1] + r[3]));
+    expect(bottom - top).toBe(3.5); // rows 1–7 of the glyph (row 0 is blank): 7 scanlines
+    expect(rects.every((r) => r[3] === 0.5)).toBe(true);
   });
 
   it('scales by a whole number, centred, keeping a 2% safe margin', () => {
     expect(SAFE_MARGIN).toBe(0.02);
-    expect(frameRect(1024, 768)).toEqual({ x: 32, y: 15, w: 960, h: 738, k: 6 });
-    expect(frameRect(1920, 1080)).toEqual({ x: 320, y: 48, w: 1280, h: 984, k: 8 });
-    expect(frameRect(1280, 800)).toEqual({ x: 160, y: 31, w: 960, h: 738, k: 6 });
+    expect(frameRect(1024, 768)).toEqual({ x: 32, y: 52, w: 960, h: 663, k: 6 });
+    expect(frameRect(1920, 1080)).toEqual({ x: 240, y: 42, w: 1440, h: 995, k: 9 });
+    expect(frameRect(1280, 800)).toEqual({ x: 160, y: 68, w: 960, h: 663, k: 6 });
     for (const [w, h] of [[1920, 1080], [1024, 768], [2560, 1440], [800, 600], [1366, 768], [390, 844]]) {
       const r = frameRect(w, h);
       const m = Math.round(SAFE_MARGIN * Math.min(w, h));
       expect(Number.isInteger(r.k)).toBe(true);
-      expect(r.w / r.h).toBeCloseTo(160 / 123, 6);
+      expect(r.w / r.h).toBeCloseTo(160 / 110.5, 2);
       expect(r.x).toBeGreaterThanOrEqual(m);
       expect(r.y).toBeGreaterThanOrEqual(m);
     }

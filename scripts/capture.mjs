@@ -9,6 +9,7 @@
  *                                                       timed sequence, e.g. for a GIF)
  *                            [--frames N --every K]    (override a sequence's frame count / loops per frame)
  *                            [--touch 1]               (a touch-screen context: page.tap works)
+ *                            [--dpr 2.4375]            (device pixel ratio, default 1)
  *                            [--audio 1]               (instead of the shots: the Phase 12 audio check,
  *                                                       see AUDIO_CHECK below)
  *
@@ -41,12 +42,12 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
-  const opts = { seed: 1979, difficulty: 'NOVICE', width: 1280, height: 800, out: null, url: null, query: '', sequence: null, touch: '0', audio: '0', frames: null, every: null };
+  const opts = { seed: 1979, difficulty: 'NOVICE', width: 1280, height: 800, out: null, url: null, query: '', sequence: null, touch: '0', audio: '0', frames: null, every: null, dpr: 1 };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, '');
     if (!(key in opts)) throw new Error(`Unknown option --${key}`);
     const value = argv[++i];
-    opts[key] = ['seed', 'width', 'height', 'frames', 'every'].includes(key) ? Number(value) : value;
+    opts[key] = ['seed', 'width', 'height', 'frames', 'every', 'dpr'].includes(key) ? Number(value) : value;
   }
   opts.out = resolve(opts.out ?? join(ROOT, 'captures', `seed-${opts.seed}`));
   return opts;
@@ -1263,7 +1264,7 @@ async function main() {
     const context = await browser.newContext({
       hasTouch: opts.touch === '1',
       viewport: { width: opts.width, height: opts.height },
-      deviceScaleFactor: 1,
+      deviceScaleFactor: opts.dpr,
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();

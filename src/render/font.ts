@@ -124,17 +124,22 @@ export const ROM_PANEL_FONT: Readonly<Record<string, readonly number[]>> = {
   C: [0xfc, 0x8c, 0x8c, 0x80, 0x80, 0x80, 0x84, 0xfc],
 };
 
-/** Draw panel text in the ROM character set (8 × 8 per character). Unknown characters are blank. */
+/**
+ * Draw panel text in the ROM character set (8 × 8 per character). Unknown characters are blank.
+ * `rowH` is the height of one glyph row: the panel's GRAPHICS 1 rows show each byte on one
+ * scanline, half a playfield row (0.5).
+ */
 export function drawPanelText(
   plot: (x: number, y: number, w: number, h: number) => void,
   text: string,
   x: number,
-  y: number
+  y: number,
+  rowH = 1
 ): void {
   for (let i = 0; i < text.length; i++) {
     const rows = ROM_PANEL_FONT[text[i]] ?? ROM_PANEL_FONT[' '];
     for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 8; c++) if (rows[r] & (0x80 >> c)) plot(x + i * 8 + c, y + r, 1, 1);
+      for (let c = 0; c < 8; c++) if (rows[r] & (0x80 >> c)) plot(x + i * 8 + c, y + r * rowH, 1, rowH);
     }
   }
 }
