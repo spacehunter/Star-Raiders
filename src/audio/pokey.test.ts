@@ -379,22 +379,31 @@ describe('AudioContext lifecycle', () => {
 });
 
 describe('Bend 6: debrief teletype sounds', () => {
-  it('every printed character is the same short ≈1180 Hz POKEY beep plus a noise click; a space is silent', () => {
-    for (const ch of 'STAR FLEET 0123456789+-:') {
-      const p = teletypeKeyProgram(ch);
-      if (ch === ' ') {
-        expect(p).toEqual([]);
-        continue;
-      }
-      expect(p.length * TICK_SECONDS).toBeLessThan(0.06);
-      const hz = toneHz(p[0][0].audf);
-      expect(hz).toBeGreaterThan(1050);
-      expect(hz).toBeLessThan(1450);
-      expect(p[0][0].audc & 0xf0).toBe(DIST_PURE);
-      expect(p[0][1].audc & 0xf0).toBe(DIST_NOISE);
-    }
-    // One steady pitch for every character (Joe: no random tones), a little lower than the dashes first had ($17).
-    expect(new Set('ABCDEFGH-0123+:'.split('').map((c) => teletypeKeyProgram(c)[0][0].audf))).toEqual(new Set([0x1a]));
+  it('every printed character is the same steady, soft ≈1180 Hz beep with a long decay; a space is silent', () => {
+    expect(teletypeKeyProgram(' ')).toEqual([]);
+    const progs = 'STAR FLEET-0123+:'.replace(' ', '').split('').map((c) => teletypeKeyProgram(c));
+    // One pitch for every character (Joe: no random tones), the same envelope every time.
+    for (const p of progs) expect(p).toEqual(progs[0]);
+    const p = progs[0];
+    expect(Math.round(toneHz(p[0][0].audf))).toBeGreaterThan(1150);
+    expect(Math.round(toneHz(p[0][0].audf))).toBeLessThan(1200);
+    expect(p.every((t) => t.length === 1 && (t[0].audc & 0xf0) === DIST_PURE)).toBe(true);
+    const vols = p.map((t) => t[0].audc & 0x0f);
+    // Soft: never above 5 (the first cut peaked at 7 with a noise click); long: ≈180 ms.
+    expect(Math.max(...vols)).toBe(5);
+    expect(vols[0]).toBeLessThan(5);
+    expect(p.length * TICK_SECONDS).toBeGreaterThan(0.15);
+    for (let i = 2; i < vols.length; i++) expect(vols[i]).toBeLessThanOrEqual(vols[i - 1]);
+  });
+
+  it('a key restarts the volume envelope on one running tone channel (no new source per key)', () => {
+    const { synth, ctx } = makeSynth();
+    synth.teletype('teletypeKey', 'A');
+    const n = ctx().sources.length;
+    synth.teletype('teletypeKey', 'B');
+    synth.teletype('teletypeKey', 'C');
+    expect(ctx().sources.length).toBe(n);
+    synth.dispose();
   });
 
   it('the carriage-return tick is soft, low noise', () => {
@@ -410,7 +419,7 @@ describe('Bend 6: debrief teletype sounds', () => {
     expect(synth.teletype('teletypeKey', ' ')).toBe('silent');
     expect(synth.teletype('teletypeReturn')).toBe('played');
     expect(synth.voices()).toMatchObject({ explosion: 'starshipExplosion', teletype: 'teletypeReturn' });
-    expect(ctx().sources.length - before).toBe(2);
+    expect(ctx().sources.length - before).toBe(2); // the key tone channel and the return tick
     synth.setMuted(true);
     expect(ctx().master.gain.value).toBe(0);
     synth.teletype('teletypeKey', 'B');

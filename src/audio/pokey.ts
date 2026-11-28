@@ -286,20 +286,21 @@ export function renderProgram(program: Program, sampleRate: number, poly = new P
 
 /**
  * Debrief teletype (bend 6, not in the ROM): one key of a 1970s terminal printing a reply. Every
- * printed character is the same short, steady POKEY beep (Alien's MOTHER, not a melody): a pure
- * tone at AUDF $1A (≈1180 Hz, a little under the first cut's $17) with a noise click on a second channel, 3 TICKs (50 ms), fading.
+ * printed character is the same steady, soft POKEY beep (Alien's MOTHER, not a melody): a pure
+ * tone at AUDF $1A (≈1180 Hz) whose AUDC volume swells to 5 and decays over 11 TICKs (≈180 ms).
  * A space prints silently.
+ *
+ * Like one POKEY channel whose volume the vertical blank rewrites, the tone itself never stops:
+ * each character restarts the volume envelope (PokeySynth.teletype), so inside a word the beeps
+ * pulse softly into each other and at a word's or line's end the last one rings out.
  */
 export const TELETYPE_KEY_AUDF = 0x1a;
+/** AUDC volume per TICK of one key's beep: a soft attack, then a long decay. */
+export const TELETYPE_KEY_ENVELOPE: readonly number[] = [3, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1];
 
 export function teletypeKeyProgram(ch: string): Program {
   if (!ch.trim()) return [];
-  const audf = TELETYPE_KEY_AUDF;
-  return [
-    [reg(audf, DIST_PURE, 7), reg(0x02, DIST_NOISE, 4)],
-    [reg(audf, DIST_PURE, 5), OFF],
-    [reg(audf, DIST_PURE, 2), OFF],
-  ];
+  return TELETYPE_KEY_ENVELOPE.map((v) => [reg(TELETYPE_KEY_AUDF, DIST_PURE, v)]);
 }
 
 /** The soft carriage-return tick at the end of a teletype line: a low noise thunk, 4 TICKs. */
@@ -404,6 +405,10 @@ export class PokeySynth {
   private readonly teletypeBuffers = new Map<string, AudioBuffer>();
   private engineSource: AudioBufferSourceNode | null = null;
   private engineGain: GainNode | null = null;
+  /** The teletype's key tone (bend 6): always running once started, its gain is the envelope. */
+  private keySource: AudioBufferSourceNode | null = null;
+  private keyGain: GainNode | null = null;
+  private keyEnd = 0;
   private engineReg: Reg = engineRegs(0);
   private volume: number;
   private muted: boolean;
@@ -524,19 +529,55 @@ export class PokeySynth {
   public teletype(sound: TeletypeSound, ch = '', opts: { when?: number; delay?: number } = {}): PlayResult {
     if (sound === 'teletypeKey' && !ch.trim()) return 'silent';
     if (opts.delay && this.ctx) opts = { when: this.now() + opts.delay };
-    const key = sound === 'teletypeKey' ? 'key' : 'return';
+    if (sound === 'teletypeKey') return this.teletypeKey(opts.when);
     return this.playOn('teletype', 0, sound, () => {
       const ctx = this.ctx!;
-      let buf = this.teletypeBuffers.get(key);
+      let buf = this.teletypeBuffers.get('return');
       if (!buf) {
-        const program = sound === 'teletypeKey' ? teletypeKeyProgram(ch) : teletypeReturnProgram();
-        const samples = renderProgram(program, ctx.sampleRate, new Poly17(0x1979));
+        const samples = renderProgram(teletypeReturnProgram(), ctx.sampleRate, new Poly17(0x1979));
         buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
         buf.getChannelData(0).set(samples);
-        this.teletypeBuffers.set(key, buf);
+        this.teletypeBuffers.set('return', buf);
       }
       return buf;
     }, { when: opts.when });
+  }
+
+  /**
+   * One key: the teletype tone channel (a looping AUDF $1A square wave, started once) gets the
+   * key's volume envelope TICK by TICK from `when`, replacing what was left of the last one.
+   */
+  private teletypeKey(when?: number): PlayResult {
+    const entry: SoundLogEntry = { n: ++this.requestCount, event: 'teletypeKey', voice: 'teletype', priority: 0, result: 'silent', pan: 0, at: null, muted: this.muted };
+    this.pushLog(entry);
+    const ctx = this.ctx;
+    if (!ctx || !this.bus || this.disposed) return 'silent';
+    const t = Math.max(when ?? this.now(), this.now());
+    if (!this.keySource) {
+      // A whole number of the tone's periods, so the loop joins without a click.
+      const hz = toneHz(TELETYPE_KEY_AUDF);
+      const periods = Math.max(1, Math.round(hz * 0.5));
+      const len = Math.round((periods / hz) * ctx.sampleRate);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = ((i * periods) / len) % 1 < 0.5 ? CHANNEL_GAIN : -CHANNEL_GAIN;
+      this.keySource = ctx.createBufferSource();
+      this.keySource.buffer = buf;
+      this.keySource.loop = true;
+      this.keyGain = ctx.createGain();
+      this.keyGain.gain.value = 0;
+      this.keySource.connect(this.keyGain);
+      this.keyGain.connect(this.bus);
+      this.keySource.start(t);
+    }
+    const g = this.keyGain!.gain;
+    g.cancelScheduledValues(t);
+    TELETYPE_KEY_ENVELOPE.forEach((v, i) => g.setValueAtTime(v / 15, t + i * TICK_SECONDS));
+    g.setValueAtTime(0, t + TELETYPE_KEY_ENVELOPE.length * TICK_SECONDS);
+    this.keyEnd = t + TELETYPE_KEY_ENVELOPE.length * TICK_SECONDS;
+    entry.result = 'played';
+    entry.at = t;
+    return 'played';
   }
 
   private playOn(
@@ -645,6 +686,7 @@ export class PokeySynth {
       const p = this.playing[v];
       if (p && p.end > now) out[v] = p.event;
     }
+    if (!out.teletype && this.keyEnd > now) out.teletype = 'teletypeKey';
     return out;
   }
 
@@ -685,6 +727,9 @@ export class PokeySynth {
     for (const v of VOICES) this.stop(v);
     if (this.engineSource) this.stopSource(this.engineSource, this.now());
     this.engineSource = null;
+    if (this.keySource) this.stopSource(this.keySource, this.now());
+    this.keySource = null;
+    this.keyGain = null;
     this.master?.disconnect();
     const ctx = this.ctx as AudioContext | null;
     if (ctx && this.ownsContext && typeof ctx.close === 'function' && ctx.state !== 'closed') void ctx.close().catch(() => {});
