@@ -1,0 +1,109 @@
+
+ RUN  v5.1.2 /Users/moog/harness-work/star-raiders/task_g7n3qi66v9
+
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > a held stick moves 1 PM pixel every other loop 1ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > a full push crosses one sector in 16 loops sideways, 32 up or down, pixel by pixel 1ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > at ~60 loops a second: 3.75 sectors a second across, 1.875 up or down 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > left and forward move the other way; the chart wraps at 128 (AND $7F) 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > a partial push moves at that fraction of the ROM rate (touch, gamepad) 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > a released axis forgets the banked part of a pixel 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 chart cursor rate (R: SELECTWARP) > the place inside the sector is kept and changes WARP ENERGY ("null points", §12.3) 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 off-centre cursor lands with its offset (Phase 8 landing) > cursor moved by the stick to the top-left and bottom-right of a sector lands there 1ms
+ ✓ src/sim/chartCursor.test.ts > touch and gamepad: analogue push for the chart (bend 1) > inside the dead zone the stick is centred; at the edge it is a full push 1ms
+ ✓ src/sim/chartCursor.test.ts > touch and gamepad: analogue push for the chart (bend 1) > a slight push is a small fraction, growing with the distance 0ms
+ ✓ src/sim/chartCursor.test.ts > touch and gamepad: analogue push for the chart (bend 1) > a full diagonal push is (±1, ±1) like the 800 stick; any angle is allowed 0ms
+ ✓ src/sim/chartCursor.test.ts > touch and gamepad: analogue push for the chart (bend 1) > gamepad: the D-pad is a full push, the stick is scaled beyond its dead zone 1ms
+ ✓ src/sim/chartCursor.test.ts > touch and gamepad: analogue push for the chart (bend 1) > keys and the mouse give the digital stick when nothing analogue is pushed 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 / §17.13 the markers look like the ROM (R: GAMELOOP steps 6 and 15) > the dot is 2 PM columns × 2 rows, ANDed with RANDOM every loop 0ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 / §17.13 the markers look like the ROM (R: GAMELOOP steps 6 and 15) > colour and pixels scramble: over many loops every pixel pattern and many colours appear 9ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 / §17.13 the markers look like the ROM (R: GAMELOOP steps 6 and 15) > the arrival marker (cursor) keeps COLPF3 light pink $5E while its pixels scramble 2ms
+ ✓ src/sim/chartCursor.test.ts > §17.5 / §17.13 the markers look like the ROM (R: GAMELOOP steps 6 and 15) > the dot sits at the marker column and rows row−1..row (offsets 61 and 63) 0ms
+
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Start at  15:33:47
+   Duration  156ms (transform 41%, import 27%, tests 27%, worker 4%)
+
+
+ RUN  v5.1.2 /Users/moog/harness-work/star-raiders/task_g7n3qi66v9
+
+
+ Test Files  31 passed (31)
+      Tests  427 passed (427)
+   Start at  15:33:48
+   Duration  3.02s (tests 84%, import 7%, transform 7%, worker 1%)
+
+
+> star-raiders-app@0.0.0 build
+> tsc && vite build
+
+vite v7.3.0 building client environment for production...
+transforming...
+✓ 59 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.98 kB │ gzip:  0.47 kB
+dist/sw.js                        2.07 kB
+dist/assets/index-DakqLVT2.css    3.65 kB │ gzip:  1.15 kB
+dist/assets/index-Bg82qMUK.js   138.41 kB │ gzip: 47.09 kB
+✓ built in 255ms
+
+=== Pixel Fold: adb motionevent on the stick (0-4s slight push 0.25r, 4-8s full right, 8-12s full down, then release); cursor sampled via CDP ===
+0.02 {"c":{"col":67,"row":71},"sec":{"x":8,"y":4},"w":100,"loops":806}
+0.28 {"c":{"col":67,"row":71},"sec":{"x":8,"y":4},"w":100,"loops":821}
+0.55 {"c":{"col":67,"row":71},"sec":{"x":8,"y":4},"w":100,"loops":837}
+0.81 {"c":{"col":67,"row":71},"sec":{"x":8,"y":4},"w":100,"loops":853}
+1.07 {"c":{"col":68,"row":71},"sec":{"x":8,"y":4},"w":110,"loops":869}
+1.33 {"c":{"col":68,"row":71},"sec":{"x":8,"y":4},"w":110,"loops":885}
+1.59 {"c":{"col":69,"row":71},"sec":{"x":8,"y":4},"w":120,"loops":900}
+1.86 {"c":{"col":69,"row":71},"sec":{"x":8,"y":4},"w":120,"loops":916}
+2.12 {"c":{"col":70,"row":71},"sec":{"x":8,"y":4},"w":130,"loops":932}
+2.38 {"c":{"col":70,"row":71},"sec":{"x":8,"y":4},"w":130,"loops":947}
+2.65 {"c":{"col":71,"row":71},"sec":{"x":8,"y":4},"w":100,"loops":963}
+2.91 {"c":{"col":71,"row":71},"sec":{"x":8,"y":4},"w":100,"loops":979}
+3.17 {"c":{"col":72,"row":71},"sec":{"x":9,"y":4},"w":110,"loops":995}
+3.44 {"c":{"col":72,"row":71},"sec":{"x":9,"y":4},"w":110,"loops":1010}
+3.70 {"c":{"col":73,"row":71},"sec":{"x":9,"y":4},"w":120,"loops":1027}
+3.96 {"c":{"col":73,"row":71},"sec":{"x":9,"y":4},"w":120,"loops":1042}
+4.21 {"c":{"col":74,"row":71},"sec":{"x":9,"y":4},"w":130,"loops":1057}
+4.48 {"c":{"col":74,"row":71},"sec":{"x":9,"y":4},"w":130,"loops":1073}
+4.74 {"c":{"col":82,"row":71},"sec":{"x":10,"y":4},"w":160,"loops":1088}
+5.00 {"c":{"col":90,"row":71},"sec":{"x":11,"y":4},"w":190,"loops":1104}
+5.25 {"c":{"col":97,"row":71},"sec":{"x":12,"y":4},"w":220,"loops":1119}
+5.51 {"c":{"col":105,"row":71},"sec":{"x":13,"y":4},"w":250,"loops":1135}
+5.77 {"c":{"col":113,"row":71},"sec":{"x":14,"y":4},"w":520,"loops":1150}
+6.03 {"c":{"col":121,"row":71},"sec":{"x":15,"y":4},"w":720,"loops":1166}
+6.29 {"c":{"col":0,"row":72},"sec":{"x":0,"y":4},"w":930,"loops":1181}
+6.55 {"c":{"col":8,"row":72},"sec":{"x":1,"y":4},"w":830,"loops":1197}
+6.81 {"c":{"col":16,"row":72},"sec":{"x":2,"y":4},"w":730,"loops":1212}
+7.07 {"c":{"col":24,"row":72},"sec":{"x":3,"y":4},"w":530,"loops":1228}
+7.33 {"c":{"col":32,"row":72},"sec":{"x":4,"y":4},"w":260,"loops":1244}
+7.59 {"c":{"col":39,"row":72},"sec":{"x":4,"y":4},"w":200,"loops":1259}
+7.84 {"c":{"col":47,"row":72},"sec":{"x":5,"y":4},"w":160,"loops":1275}
+8.10 {"c":{"col":55,"row":72},"sec":{"x":6,"y":4},"w":130,"loops":1290}
+8.36 {"c":{"col":63,"row":72},"sec":{"x":7,"y":4},"w":100,"loops":1306}
+8.62 {"c":{"col":70,"row":73},"sec":{"x":8,"y":4},"w":100,"loops":1322}
+8.88 {"c":{"col":70,"row":80},"sec":{"x":8,"y":5},"w":130,"loops":1337}
+9.14 {"c":{"col":70,"row":88},"sec":{"x":8,"y":5},"w":160,"loops":1353}
+9.39 {"c":{"col":70,"row":96},"sec":{"x":8,"y":6},"w":160,"loops":1368}
+9.65 {"c":{"col":70,"row":104},"sec":{"x":8,"y":6},"w":190,"loops":1384}
+9.91 {"c":{"col":70,"row":111},"sec":{"x":8,"y":6},"w":190,"loops":1399}
+10.17 {"c":{"col":70,"row":119},"sec":{"x":8,"y":7},"w":230,"loops":1415}
+10.43 {"c":{"col":70,"row":127},"sec":{"x":8,"y":7},"w":230,"loops":1430}
+10.70 {"c":{"col":70,"row":7},"sec":{"x":8,"y":0},"w":260,"loops":1446}
+10.96 {"c":{"col":70,"row":15},"sec":{"x":8,"y":0},"w":230,"loops":1462}
+11.21 {"c":{"col":70,"row":22},"sec":{"x":8,"y":1},"w":230,"loops":1477}
+11.47 {"c":{"col":70,"row":30},"sec":{"x":8,"y":1},"w":190,"loops":1493}
+11.73 {"c":{"col":70,"row":38},"sec":{"x":8,"y":2},"w":190,"loops":1508}
+11.99 {"c":{"col":70,"row":46},"sec":{"x":8,"y":2},"w":160,"loops":1524}
+12.25 {"c":{"col":70,"row":53},"sec":{"x":8,"y":3},"w":130,"loops":1539}
+12.51 {"c":{"col":70,"row":61},"sec":{"x":8,"y":3},"w":130,"loops":1555}
+12.77 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1571}
+13.03 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1587}
+13.29 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1602}
+13.55 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1618}
+13.81 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1633}
+14.07 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1649}
+14.34 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1665}
+14.60 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1681}
+14.86 {"c":{"col":70,"row":68},"sec":{"x":8,"y":4},"w":100,"loops":1696}
