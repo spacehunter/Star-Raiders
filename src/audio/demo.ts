@@ -127,3 +127,28 @@ export async function renderAudioDemo(sampleRate = 44100): Promise<DemoResult> {
   });
   return { wav: wavBase64(out), sampleRate, seconds, cues, rms, log: synth.log };
 }
+
+/** One teletype sound at a time (s) from the start of the debrief. */
+export interface TeletypeCue {
+  t: number;
+  type: 'key' | 'return';
+  ch?: string;
+}
+
+/**
+ * Bend 6: the debrief teletype's sounds offline, through the game's PokeySynth, at the times the
+ * game played them (the capture records them with __sr.state.teletype.sounds). For a screen
+ * recording with sound: the capture's frozen clock gives no live audio.
+ */
+export async function renderTeletypeAudio(cues: readonly TeletypeCue[], seconds: number, volume = 7, sampleRate = 44100): Promise<{ wav: string; seconds: number; played: number }> {
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const synth = new PokeySynth({ context: ctx, volume });
+  let played = 0;
+  for (const c of cues) {
+    const r = c.type === 'key' ? synth.teletype('teletypeKey', c.ch ?? '', { when: c.t }) : synth.teletype('teletypeReturn', '', { when: c.t + 0.05 });
+    if (r === 'played') played++;
+  }
+  const out = await ctx.startRendering();
+  synth.dispose();
+  return { wav: wavBase64(out), seconds, played };
+}

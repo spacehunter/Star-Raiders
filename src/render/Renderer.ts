@@ -19,6 +19,7 @@
  * line between pixel rows; it is off by default.
  */
 import { drawPanelText, drawRomText, GLYPH_COLUMNS } from './font';
+import type { TeletypeView } from '../ui/teletype';
 import { ROM_RGB, atariColor } from './palette';
 import { PLAYFIELD_H, PLAYFIELD_W, projectPoint, type SpaceView } from './projection';
 import { starColor, type Star } from './starfield';
@@ -157,6 +158,8 @@ export interface SpaceFrame {
   hitFlash: number;
   /** Text on the front view's title line, or empty. (The aft view always shows AFT VIEW.) */
   title: string;
+  /** Bend 6: the debrief teletype's lines and cursor (ui/teletype.ts), or null. */
+  teletype?: TeletypeView | null;
   /** The control panel, or null in the demo flight (attract mode, end sequence): a black band (§17.11). */
   panel: PanelData | null;
 }
@@ -367,6 +370,8 @@ export class Renderer {
       this.drawLineText(title, zone.textLine);
     }
 
+    if (f.teletype) this.drawTeletype(f.teletype, bg);
+
     // PLAYER sprites lie over the playfield and the title line (§18.3), far ones first.
     const objs = [...f.objects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
     for (const o of objs) for (const s of objectSprites(o, f.view, f.count256, this.rng)) this.drawSprite(s);
@@ -398,6 +403,53 @@ export class Renderer {
    */
   private drawLineText(text: string, row: number): void {
     for (const [x, y, w, h] of lineTextRects(text, row)) this.fctx.fillRect(x, y, w, h);
+  }
+
+  /**
+   * Bend 6: the debrief teletype, GRAPHICS 1 rows in the ROM font like the title line, each
+   * character in its span's colour. A fading line steps down in four luminance levels (over the
+   * black sky), never a smooth blend; the cursor is a solid character cell. Printed cells are
+   * text, not playfield, so no star shows through a character; the sky between stays live.
+   */
+  private drawTeletype(t: TeletypeView, bg: string): void {
+    const ctx = this.fctx;
+    for (const line of t.lines) {
+      const level = Math.ceil(line.fade * 4) / 4;
+      if (level <= 0) continue;
+      const cells = Math.min(line.shown, line.spans.reduce((n, [text]) => n + text.length, 0));
+      const top = Math.max(0, line.row);
+      if (cells > 0 && line.row + 4 > 0) {
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, top, cells * 8, line.row + 4 - top);
+      }
+      ctx.globalAlpha = level;
+      let col = 0;
+      for (const [text, color] of line.spans) {
+        const part = text.slice(0, Math.max(0, line.shown - col));
+        if (part) {
+          ctx.fillStyle = color;
+          drawRomText((x, y, w, h) => {
+            if (y >= 0 && y + h <= PLAYFIELD_H) ctx.fillRect(x, y, w, h);
+          }, part, col * 8, line.row, 0.5);
+        }
+        col += text.length;
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (t.cursor) {
+      // The cursor takes the colour of the text it follows.
+      const line = t.lines.find((l) => l.row === t.cursor!.row);
+      let color: string = line?.spans[0]?.[1] ?? ROM_RGB.$AF;
+      if (line) {
+        let col = 0;
+        for (const [text, c] of line.spans) {
+          if (col <= t.cursor.col - 1) color = c;
+          col += text.length;
+        }
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(t.cursor.col * 8, t.cursor.row, 7, 3.5);
+    }
   }
 
   /** One sprite, one scanline (half a playfield row) per byte, clipped to the playfield. */

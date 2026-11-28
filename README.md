@@ -45,7 +45,8 @@ npm run capture    # the 8 standard screenshots (see below)
 | X (in the pause menu) | Abort the mission and get a rating |
 | Tab or 1–4 (attract mode) | SELECT the mission level (also the on-screen SELECT button) |
 | Enter (attract mode) | START (also the on-screen START button) |
-| Enter / Space / Esc | Skip the end sequence; leave the debrief card |
+| Enter / Space / Esc | Skip the end sequence; PRESS START on the debrief teletype |
+| Any key or tap (debrief) | Finish the teletype line; a second press prints the rest |
 | N | Sound on / off (any time; saved) |
 | - / = | Volume down / up, 0–10 (saved; also turns the sound back on) |
 
@@ -53,8 +54,10 @@ There is no title screen: power-on is the attract mode, a demo flight with `NOVI
 `STAR RAIDERS` / `COPYRIGHT ATARI 1979` on the title line, as the 1979 cartridge booted. The only
 addition is a quiet `SELECT  START` pair on the empty panel band for touch screens; it fades after a
 few seconds and comes back on any tap, mouse move or key. Nine idle minutes return to it. After a
-mission the end sequence plays on the title line, then a debrief card shows the score breakdown and
-the last ranks (kept in localStorage).
+mission the debrief prints over the demo flight like a 1970s teletype: the ROM's end-sequence words
+(`STAR FLEET TO / STAR CRUISER 7 / ...`), the mission level, the score breakdown, the total and the
+two earlier ranks (kept in localStorage), one beeping character at a time in the title line's ROM
+font, four lines at most near the top, older lines scrolling off and fading.
 
 Pause-menu options (also `?stars=enhanced&crt=1&wasd=1&mouse=1` in the URL), all off by default:
 **Stars** Classic (12, as the ROM) or Enhanced (48); **CRT** scanline filter; **WASD** steering (then
@@ -86,7 +89,7 @@ src/
   entities/  Zylons, starbase, torpedoes (placeholder blobs until Phase 5)
   systems/   combat
   views/     galactic chart, long-range scan
-  ui/        control panel data, attract console, pause menu, debrief card, insignia
+  ui/        control panel data, attract console, pause menu, debrief teletype
   audio/     POKEY-style sound synth (pokey.ts), sound keys, offline demo render
 scripts/     capture.mjs (screenshots; --audio 1 runs the sound check)
 docs/        spec, plan, manual reference

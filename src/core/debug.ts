@@ -60,6 +60,12 @@
  *                                  (played / dropped by priority / silent)
  *   __sr.audioDemo()               render every §17.12 sound in order offline (OfflineAudioContext):
  *                                  { wav (base64), cues, rms per cue, log }
+ *   __sr.teletypeAudio(cues, s)    bend 6: render debrief teletype sounds offline ({ t, type, ch }
+ *                                  from state.teletypeSounds) as a WAV, for recordings with sound
+ *
+ * state.teletype (bend 6, the debrief): every line, the line printing, done, what shows (text,
+ * row, fade) and the cursor; state.teletypeSounds every key/return the last debrief played, by
+ * teletype loop.
  */
 import type { Game, DebugSpawnType } from '../game/Game';
 import type { Action } from '../input/Input';
@@ -67,7 +73,7 @@ import type { Settings } from './settings';
 import type { DifficultyLevel, ViewMode } from '../game/GameState';
 import type { Subsystem, SubsystemStatus } from '../rules/damage';
 import { getSeed, setSeed } from './rng';
-import { renderAudioDemo } from '../audio/demo';
+import { renderAudioDemo, renderTeletypeAudio, type TeletypeCue } from '../audio/demo';
 
 export interface DebugHost {
   getGame(): Game | null;
@@ -140,6 +146,7 @@ export function installDebugHook(host: DebugHost): void {
     attack: () => api().attack(),
     audio: () => api().audio(),
     audioDemo: () => renderAudioDemo(),
+    teletypeAudio: (cues: TeletypeCue[], seconds: number, volume?: number) => renderTeletypeAudio(cues, seconds, volume),
   };
 
   (window as unknown as { __sr: typeof sr }).__sr = sr;

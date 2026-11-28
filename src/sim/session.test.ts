@@ -81,11 +81,15 @@ describe('§3 / §17.11 attract mode and console keys', () => {
     expect(consoleCommand('mission', 'Digit1')).toBeNull();
   });
 
-  it('Enter, Space or Esc moves on from the end sequence and the debrief card', () => {
-    for (const mode of ['ending', 'debrief'] as const) {
-      for (const code of ['Enter', 'Space', 'Escape']) expect(consoleCommand(mode, code)).toEqual({ type: 'continue' });
-      expect(consoleCommand(mode, 'KeyZ')).toBeNull();
-    }
+  it('Enter, Space or Esc moves on from the end sequence', () => {
+    for (const code of ['Enter', 'Space', 'Escape']) expect(consoleCommand('ending', code)).toEqual({ type: 'continue' });
+    expect(consoleCommand('ending', 'KeyZ')).toBeNull();
+  });
+
+  it('on the debrief teletype any key presses; Enter, Space and Esc are START; modifiers are not keys', () => {
+    for (const code of ['Enter', 'NumpadEnter', 'Space', 'Escape']) expect(consoleCommand('debrief', code)).toEqual({ type: 'debrief', start: true });
+    for (const code of ['KeyZ', 'Digit1', 'Tab', 'ArrowUp']) expect(consoleCommand('debrief', code)).toEqual({ type: 'debrief', start: false });
+    for (const code of ['ShiftLeft', 'ControlRight', 'AltLeft', 'MetaLeft', 'CapsLock']) expect(consoleCommand('debrief', code)).toBeNull();
   });
 });
 

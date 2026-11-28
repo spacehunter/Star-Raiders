@@ -27,6 +27,7 @@ import { CLASSIC_STARS, ENHANCED_STARS, Starfield, type StarView } from '../rend
 import type { SpaceView } from '../render/projection';
 import { IdleTimer, PauseControl, attractPhrase, endSequencePhrase } from '../sim/session';
 import { buildDebrief, type Debrief } from '../sim/debrief';
+import { Teletype, lineText, type TeletypeEvent, type TeletypeLine, type TeletypePress } from '../ui/teletype';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { TutorialOverlay } from '../ui/TutorialOverlay';
 import { noviceHint, type HintView } from '../ui/tutorial';
@@ -181,6 +182,10 @@ export class Game {
   /** §3 / §17.11: 32768 idle loops abort the mission to the attract mode. */
   private readonly idle = new IdleTimer();
   private debrief: Debrief | null = null;
+  /** Bend 6: the debrief teletype printing over the demo flight, or null. */
+  private teletype: Teletype | null = null;
+  /** The teletype sounds played, by teletype loop (debug hook: recordings with sound). */
+  private teletypeSounds: Array<{ loop: number; type: 'key' | 'return'; ch?: string }> = [];
   /**
    * The demo flight's autopilot (bend: the ROM's demo flies straight; here it banks now and then
    * so the attract screen looks alive). Its own seeded stream, so it never shifts the game's.
@@ -348,6 +353,7 @@ export class Game {
     if (this.phase !== 'mission') {
       // Attract mode and the end of the mission: the demo flight; the keys belong to the console.
       this.clock.advance(deltaTime, this.demoLoop);
+      if (this.teletype) this.playTeletype(this.teletype.advance(deltaTime));
       return;
     }
 
@@ -731,15 +737,15 @@ export class Game {
       starDate: this.clock.starDate,
     });
     // R: GAMEOVER — the game drops into the demo flight (front view, no panel) and the end
-    // sequence plays on the title line, one segment at a time. The ROM then repeats it; here it
-    // plays once and the debrief card follows (bend 6).
+    // sequence starts with its blank title-line segment(s). Bend 6: its words then print on the
+    // debrief teletype instead of the title line, followed by the score, so they show once.
     this.phase = 'ending';
     this.pause.resume();
     this.audio.setPaused(false);
     this.pauseOverlay.hide();
     this.enterDemoFlight();
     this.controlPanel.title.clear();
-    this.controlPanel.setTitle(endSequencePhrase(outcome, rating.messages));
+    this.controlPanel.setTitle(endSequencePhrase(outcome, []));
   }
 
   /** The front view, an empty sector, no hyperwarp, no panel: the ship just cruises (§17.11). */
@@ -767,12 +773,41 @@ export class Game {
   public showAttract(level: MissionLevel): void {
     if (this.phase === 'mission') return;
     this.enterDemoFlight();
+    this.teletype = null;
     this.phase = 'attract';
     this.gameState.difficulty = level;
     // Shown now, and queued so it comes back whenever the line goes blank (R: NEWTITLEPHR).
     this.controlPanel.title.clear();
     this.controlPanel.setTitle(attractPhrase(level));
     this.controlPanel.enqueueTitle(attractPhrase(level));
+  }
+
+  /** Bend 6: print the debrief on the teletype over the demo flight. */
+  public showTeletype(lines: readonly TeletypeLine[]): void {
+    this.teletype = new Teletype(lines);
+    this.teletypeSounds = [];
+  }
+
+  /** A key or tap on the debrief: finish the line, print the rest, or (all printed) 'exit'. */
+  public teletypePress(): TeletypePress | null {
+    if (!this.teletype) return null;
+    const events: TeletypeEvent[] = [];
+    const r = this.teletype.press(events);
+    this.playTeletype(events);
+    return r;
+  }
+
+  public get teletypeDone(): boolean {
+    return this.teletype?.done ?? false;
+  }
+
+  /** Teletype sounds: a chirp per printed character, a soft tick after the key at each line end. */
+  private playTeletype(events: readonly TeletypeEvent[]): void {
+    for (const e of events) {
+      if (this.teletypeSounds.length < 4000) this.teletypeSounds.push({ loop: this.teletype?.loops ?? 0, ...e });
+      if (e.type === 'key') this.audio.teletype('teletypeKey', e.ch);
+      else this.audio.teletype('teletypeReturn', '', { delay: 0.05 });
+    }
   }
 
   /** Skip the rest of the end sequence (Enter / Space / Esc). */
@@ -1250,6 +1285,7 @@ export class Game {
       redAlertLife: this.redAlertLife,
       hitFlash: this.hitFlash,
       title: this.controlPanel.titleText(),
+      teletype: this.teletype?.view() ?? null,
       // §17.11: the demo flight (attract mode and the end sequence) has no control panel.
       panel: this.phase === 'mission' ? this.panelData() : null,
     };
@@ -1309,6 +1345,21 @@ export class Game {
         hint: this.tutorial.lines,
         idleLoops: this.idle.loops,
         debrief: this.debrief ? { lines: this.debrief.lines, total: this.debrief.total } : null,
+        teletype: this.teletype
+          ? (() => {
+              const v = this.teletype.view();
+              return {
+                all: this.teletype.lines.map(lineText),
+                current: this.teletype.currentLine,
+                done: v.done,
+                shown: v.lines.map((l) => ({ text: lineText(l.spans).slice(0, l.shown), row: l.row, fade: l.fade })),
+                cursor: v.cursor,
+                loops: this.teletype.loops,
+              };
+            })()
+          : null,
+        // The last debrief's teletype sounds by teletype loop (kept after it closes, for recordings).
+        teletypeSounds: this.teletypeSounds,
         shipVelocity: this.shipVelocity,
         stick: this.stick,
         redAlertLife: this.redAlertLife,

@@ -284,11 +284,38 @@ export function renderProgram(program: Program, sampleRate: number, poly = new P
   return out;
 }
 
+/**
+ * Debrief teletype (bend 6, not in the ROM): one key of a 1970s terminal printing a reply. Every
+ * printed character is the same short, steady POKEY beep (Alien's MOTHER, not a melody): a pure
+ * tone at AUDF $17 (≈1330 Hz) with a noise click on a second channel, 3 TICKs (50 ms), fading.
+ * A space prints silently.
+ */
+export const TELETYPE_KEY_AUDF = 0x17;
+
+export function teletypeKeyProgram(ch: string): Program {
+  if (!ch.trim()) return [];
+  const audf = TELETYPE_KEY_AUDF;
+  return [
+    [reg(audf, DIST_PURE, 7), reg(0x02, DIST_NOISE, 4)],
+    [reg(audf, DIST_PURE, 5), OFF],
+    [reg(audf, DIST_PURE, 2), OFF],
+  ];
+}
+
+/** The soft carriage-return tick at the end of a teletype line: a low noise thunk, 4 TICKs. */
+export function teletypeReturnProgram(): Program {
+  return [[reg(0x38, DIST_NOISE, 5)], [reg(0x48, DIST_NOISE, 3)], [reg(0x58, DIST_NOISE, 2)], [reg(0x58, DIST_NOISE, 1)]];
+}
+
+/** The two teletype sounds. */
+export type TeletypeSound = 'teletypeKey' | 'teletypeReturn';
+
 // ---------------------------------------------------------------------------------------------
 // Web Audio player
 // ---------------------------------------------------------------------------------------------
 
-export type Voice = 'beeper' | 'photon' | 'explosion';
+export type Voice = 'beeper' | 'photon' | 'explosion' | 'teletype';
+const VOICES: readonly Voice[] = ['beeper', 'photon', 'explosion', 'teletype'];
 
 /** Which voice plays an event, and its priority there (higher cuts lower, equal restarts). */
 export const EVENT_VOICE: Readonly<Record<SoundEvent, { voice: Voice; priority: number }>> = {
@@ -330,7 +357,7 @@ export type PlayResult = 'played' | 'dropped' | 'silent';
 export interface SoundLogEntry {
   /** Running number of the request. */
   n: number;
-  event: SoundEvent;
+  event: SoundEvent | TeletypeSound;
   voice: Voice;
   priority: number;
   /** played: on its voice; dropped: a higher-priority sound was playing; silent: no audio yet. */
@@ -359,7 +386,7 @@ export interface SynthOptions {
 interface Playing {
   source: AudioBufferSourceNode;
   priority: number;
-  event: SoundEvent;
+  event: SoundEvent | TeletypeSound;
   end: number;
 }
 
@@ -374,6 +401,7 @@ export class PokeySynth {
   private bus: AudioNode | null = null;
   private readonly playing: Partial<Record<Voice, Playing>> = {};
   private readonly buffers = new Map<SoundEvent, AudioBuffer>();
+  private readonly teletypeBuffers = new Map<string, AudioBuffer>();
   private engineSource: AudioBufferSourceNode | null = null;
   private engineGain: GainNode | null = null;
   private engineReg: Reg = engineRegs(0);
@@ -483,8 +511,42 @@ export class PokeySynth {
    */
   public play(event: SoundEvent, opts: { pan?: number; when?: number } = {}): PlayResult {
     const { voice, priority } = EVENT_VOICE[event];
-    const pan = Math.max(-MAX_PAN, Math.min(MAX_PAN, opts.pan ?? 0));
     this.counts[event]++;
+    return this.playOn(voice, priority, event, () => this.bufferFor(event), opts);
+  }
+
+  /**
+   * The debrief teletype (bend 6): a key chirp for a printed character (`ch`; a space is
+   * silent and not logged) or the carriage-return tick. Its own voice, so it never cuts a
+   * game sound; each key restarts it like a real print head. Through the master gain, so mute
+   * and volume apply.
+   */
+  public teletype(sound: TeletypeSound, ch = '', opts: { when?: number; delay?: number } = {}): PlayResult {
+    if (sound === 'teletypeKey' && !ch.trim()) return 'silent';
+    if (opts.delay && this.ctx) opts = { when: this.now() + opts.delay };
+    const key = sound === 'teletypeKey' ? 'key' : 'return';
+    return this.playOn('teletype', 0, sound, () => {
+      const ctx = this.ctx!;
+      let buf = this.teletypeBuffers.get(key);
+      if (!buf) {
+        const program = sound === 'teletypeKey' ? teletypeKeyProgram(ch) : teletypeReturnProgram();
+        const samples = renderProgram(program, ctx.sampleRate, new Poly17(0x1979));
+        buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+        buf.getChannelData(0).set(samples);
+        this.teletypeBuffers.set(key, buf);
+      }
+      return buf;
+    }, { when: opts.when });
+  }
+
+  private playOn(
+    voice: Voice,
+    priority: number,
+    event: SoundEvent | TeletypeSound,
+    buffer: () => AudioBuffer,
+    opts: { pan?: number; when?: number }
+  ): PlayResult {
+    const pan = Math.max(-MAX_PAN, Math.min(MAX_PAN, opts.pan ?? 0));
     const entry: SoundLogEntry = { n: ++this.requestCount, event, voice, priority, result: 'silent', pan, at: null, muted: this.muted };
     this.pushLog(entry);
     const ctx = this.ctx;
@@ -497,7 +559,7 @@ export class PokeySynth {
     }
     if (cur) this.stopSource(cur.source, when);
     const source = ctx.createBufferSource();
-    source.buffer = this.bufferFor(event);
+    source.buffer = buffer();
     let out: AudioNode = source;
     if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
       const panner = ctx.createStereoPanner();
@@ -576,10 +638,10 @@ export class PokeySynth {
   }
 
   /** What each voice is playing now (for the debug hook). */
-  public voices(): Partial<Record<Voice, SoundEvent>> {
-    const out: Partial<Record<Voice, SoundEvent>> = {};
+  public voices(): Partial<Record<Voice, SoundEvent | TeletypeSound>> {
+    const out: Partial<Record<Voice, SoundEvent | TeletypeSound>> = {};
     const now = this.now();
-    for (const v of ['beeper', 'photon', 'explosion'] as const) {
+    for (const v of VOICES) {
       const p = this.playing[v];
       if (p && p.end > now) out[v] = p.event;
     }
@@ -620,7 +682,7 @@ export class PokeySynth {
     if (this.disposed) return;
     this.disposed = true;
     for (const type of UNLOCK_EVENTS) this.unlockTarget?.removeEventListener(type, this.unlock, { capture: true });
-    for (const v of ['beeper', 'photon', 'explosion'] as const) this.stop(v);
+    for (const v of VOICES) this.stop(v);
     if (this.engineSource) this.stopSource(this.engineSource, this.now());
     this.engineSource = null;
     this.master?.disconnect();
@@ -630,5 +692,6 @@ export class PokeySynth {
     this.master = null;
     this.bus = null;
     this.buffers.clear();
+    this.teletypeBuffers.clear();
   }
 }
