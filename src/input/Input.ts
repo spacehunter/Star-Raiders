@@ -6,7 +6,9 @@
  *   - W/A/S/D when that setting is on (then Aft view moves to R and Shields to Q);
  *   - a gamepad's left stick or D-pad (button A or the right trigger fires);
  *   - the mouse with pointer lock, when that setting is on (click fires).
- * Space is the fire button. Each source gives the ROM's digital directions (−1, 0, +1).
+ * Space is the fire button. Each source gives the ROM's digital directions (−1, 0, +1). On the
+ * Galactic Chart the touch stick and a gamepad's stick also give how far they are pushed, so
+ * the destination cursor can creep a pixel at a time (readChartStick, MANUAL_SPEC §17.5).
  *
  * Key presses are edge-triggered through an event queue: every keydown becomes one action
  * that the game drains once per update, so a tap shorter than a frame is never lost.
@@ -14,6 +16,7 @@
  */
 import { getSettings, type Settings } from '../core/settings';
 import type { Stick } from '../sim/motion';
+import type { ChartStick } from '../sim/chartCursor';
 import { audioKeyFor } from '../audio/keys';
 
 export type Action =
@@ -168,6 +171,26 @@ export const MOUSE_PX_PER_STEP = 4;
 /** At most this many steps of mouse travel are banked, so a big flick does not turn for seconds. */
 const MOUSE_MAX_BANK = MOUSE_PX_PER_STEP * 24;
 const GAMEPAD_DEADZONE = 0.4;
+/** The Galactic Chart cursor reads the gamepad's left stick as analogue beyond this (bend 1). */
+const GAMEPAD_CHART_DEADZONE = 0.15;
+
+/** One gamepad axis as an analogue chart push: 0 inside the dead zone, then scaled up to ±1. */
+export function padChartAxis(v: number, dpadNeg: boolean, dpadPos: boolean): number {
+  if (dpadNeg !== dpadPos) return dpadPos ? 1 : -1;
+  const a = Math.abs(v);
+  if (!(a > GAMEPAD_CHART_DEADZONE)) return 0;
+  return Math.sign(v) * Math.min(1, (a - GAMEPAD_CHART_DEADZONE) / (1 - GAMEPAD_CHART_DEADZONE - 0.05));
+}
+
+/**
+ * The Galactic Chart's stick for one loop (MANUAL_SPEC §17.5, bend 1): the analogue pushes (touch
+ * stick, gamepad stick) where an axis has one, plus held keys; otherwise the digital stick as the
+ * ROM reads it (keys, D-pad, mouse), which is a full push.
+ */
+export function combineChartStick(digital: Stick, analog: ChartStick, keys: Stick): ChartStick {
+  const axis = (d: number, a: number, k: number) => (a !== 0 ? Math.max(-1, Math.min(1, a + k)) : d);
+  return { x: axis(digital.x, analog.x, keys.x), y: axis(digital.y, analog.y, keys.y) };
+}
 
 export class Input {
   private readonly queue: Action[] = [];
@@ -179,6 +202,8 @@ export class Input {
   private padButtons: boolean[] = [];
   private padDirs = { left: false, right: false, forward: false, back: false };
   private touchStick: Stick = { x: 0, y: 0 };
+  private touchAnalog: ChartStick = { x: 0, y: 0 };
+  private padAnalog: ChartStick = { x: 0, y: 0 };
 
   private readonly surface: HTMLElement;
 
@@ -209,7 +234,8 @@ export class Input {
    * The on-screen stick (touch controls): a level like a held key. A new direction is also
    * queued once as STICK_* (it moves the chart's cursor, ends a pause), as a key press would be.
    */
-  setTouchStick(stick: Stick): void {
+  setTouchStick(stick: Stick, analog: ChartStick = stick): void {
+    this.touchAnalog = { x: analog.x, y: analog.y };
     const was = this.touchStick;
     if (stick.x !== was.x && stick.x !== 0) this.queue.push(stick.x > 0 ? 'STICK_RIGHT' : 'STICK_LEFT');
     if (stick.y !== was.y && stick.y !== 0) this.queue.push(stick.y > 0 ? 'STICK_BACK' : 'STICK_FORWARD');
@@ -247,6 +273,19 @@ export class Input {
     return { x: clampDir(x), y: clampDir(y) };
   }
 
+  /**
+   * The Galactic Chart cursor's stick for one loop, given this loop's digital stick (from
+   * readStick): analogue where the touch or gamepad stick is pushed, else the digital stick.
+   */
+  readChartStick(digital: Stick): ChartStick {
+    const keys: Stick = {
+      x: clampDir((this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0)),
+      y: clampDir((this.held.has('back') ? 1 : 0) - (this.held.has('forward') ? 1 : 0)),
+    };
+    const analog = { x: this.touchAnalog.x + this.padAnalog.x, y: this.touchAnalog.y + this.padAnalog.y };
+    return combineChartStick(digital, analog, keys);
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const s = getSettings();
@@ -272,6 +311,7 @@ export class Input {
 
   private onBlur = (): void => {
     this.touchStick = { x: 0, y: 0 };
+    this.touchAnalog = { x: 0, y: 0 };
     this.held.clear();
     this.heldKeys.clear();
     this.mouseX = this.mouseY = 0;
@@ -298,6 +338,7 @@ export class Input {
     const pad = Array.from(pads).find((p): p is Gamepad => !!p && p.connected);
     if (!pad) {
       this.padStick = { x: 0, y: 0 };
+      this.padAnalog = { x: 0, y: 0 };
       return;
     }
     const pressed = (i: number) => !!pad.buttons[i]?.pressed;
@@ -316,6 +357,10 @@ export class Input {
     this.padStick = {
       x: clampDir((dirs.right ? 1 : 0) - (dirs.left ? 1 : 0)),
       y: clampDir((dirs.back ? 1 : 0) - (dirs.forward ? 1 : 0)),
+    };
+    this.padAnalog = {
+      x: padChartAxis(ax, pressed(14), pressed(15)),
+      y: padChartAxis(ay, pressed(12), pressed(13)),
     };
     // A (0) or right trigger (7) is the fire button, edge-triggered like a key.
     const fire = pressed(0) || pressed(7);

@@ -244,3 +244,28 @@ export function overlaps(a: Box, b: Box): boolean {
 export function circleBox(c: Circle): Box {
   return { x: c.cx - c.r, y: c.cy - c.r, w: 2 * c.r, h: 2 * c.r };
 }
+
+/** Chart cursor (bend 1): finger travel, as a fraction of the radius, before the cursor creeps. */
+export const CHART_STICK_DEADZONE = 0.12;
+/** Chart cursor: finger travel, as a fraction of the radius, that is a full push (the ROM rate). */
+export const CHART_STICK_FULL = 0.85;
+/** Chart cursor: response curve, so small pushes are fine (pixel by pixel) and the edge is full. */
+export const CHART_STICK_CURVE = 1.5;
+
+/**
+ * The analogue stick for the Galactic Chart cursor (MANUAL_SPEC §4, §17.5; bend 1): each axis
+ * −1..+1, scaled by how far the finger is from the centre, in its true direction. The circle maps
+ * onto the square, so a full diagonal push is (±1, ±1) like the 800's stick held diagonally.
+ */
+export function stickVector(dx: number, dy: number, radius: number): { x: number; y: number } {
+  const d = Math.hypot(dx, dy);
+  const dz = CHART_STICK_DEADZONE * radius;
+  if (d <= dz || radius <= 0) return { x: 0, y: 0 };
+  const t = Math.min(1, (d - dz) / ((CHART_STICK_FULL - CHART_STICK_DEADZONE) * radius));
+  const m = Math.pow(t, CHART_STICK_CURVE);
+  const ux = dx / d;
+  const uy = dy / d;
+  const k = m / Math.max(Math.abs(ux), Math.abs(uy));
+  const clean = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.max(-1, Math.min(1, v)));
+  return { x: clean(ux * k), y: clean(uy * k) };
+}

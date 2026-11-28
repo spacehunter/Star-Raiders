@@ -49,7 +49,6 @@ export const CHART_COLORS = {
   /** Grid and symbols: the manual photo shows them white. */
   grid: '#F4FFF8',
   symbol: '#F4FFF8',
-  dot: '#F4FFF8',
   warpEnergy: ROM_RGB.$B8,
   targets: ROM_RGB.$FC,
   dcLabel: ROM_RGB.$B8,

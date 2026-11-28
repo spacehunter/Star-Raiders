@@ -1045,6 +1045,27 @@ SEQUENCES['hyperwarp-right'] = {
   probe: warpProbe,
 };
 
+// MANUAL_SPEC §17.5 (R: SELECTWARP, GAMELOOP steps 6 and 15): the chart cursor creeps with a slight
+// push, crosses sectors at the ROM rate with a full one, and both dots sparkle every loop.
+SEQUENCES['chart-cursor'] = {
+  setup: (d) => {
+    window.__sr.start(d.difficulty, d.seed);
+    window.__sr.step(10);
+    window.__sr.setView('GALACTIC_CHART');
+    window.__sr.step(2);
+  },
+  frames: 200,
+  every: 1,
+  at: {
+    // 0–39: stick centred, both dots sparkle in place
+    40: () => window.__sr.chartStick(1, 0), // full push right: 1 PM pixel per 2 loops, 3.75 sectors a second
+    100: () => window.__sr.chartStick(0, 1), // full push down: 1.875 sectors a second
+    140: () => window.__sr.chartStick(0.08, 0), // a slight push: a pixel now and then
+    180: () => window.__sr.chartStick(0, 0),
+  },
+  probe: () => ({ cursor: window.__sr.state.chartCursorPoint, sector: window.__sr.state.chartCursor, warpEnergy: window.__sr.state.chartWarpEnergy }),
+};
+
 // ---------------------------------------------------------------------------------------------
 // Phase 12 (MANUAL_SPEC §17.12, bend 8): --audio 1
 //   1. every §17.12 event fired through the game's own paths, read back from the synth's log

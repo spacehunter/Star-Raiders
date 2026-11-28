@@ -46,6 +46,8 @@
  *   __sr.killSector()              destroy every Zylon in your sector (same path as a torpedo kill)
  *   __sr.stick(x, y)               hold the stick: x −1 left / +1 right, y −1 forward / +1 back;
  *                                  stick(0, 0) gives it back to the player's controls
+ *   __sr.chartStick(x, y)          hold an analogue push on the chart cursor (−1..+1 per axis, §17.5)
+ *   __sr.cursorPoint(col, row)     put the chart cursor on a PM point (0..127 each)
  *   __sr.press(action)             queue a key action, e.g. 'COMPUTER', 'FIRE', 'AFT', 'SPEED_6'
  *   __sr.settings(patch?)          read or change the bend settings {stars, crt, wasd, mouse}
  *   __sr.redAlert(loops?)          start a red-alert flash (255 loops) or stop it with 0
@@ -137,6 +139,8 @@ export function installDebugHook(host: DebugHost): void {
     toFleetTick: (n = 1) => api().toFleetTick(n),
     killSector: () => api().killSector(),
     stick: (x: number, y: number) => api().stick(x, y),
+    chartStick: (x: number, y: number) => api().chartStick(x, y),
+    cursorPoint: (col: number, row: number) => api().cursorPoint(col, row),
     press: (action: Action) => api().press(action),
     settings: (patch?: Partial<Settings>) => api().settings(patch),
     redAlert: (loops?: number) => api().redAlert(loops),
