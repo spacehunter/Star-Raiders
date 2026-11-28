@@ -517,6 +517,9 @@ Values are from the disassembly. Line numbers are in `StarRaiders.source.asm.txt
 
 ### 17.2 Panel [R: PANELTXTTAB L10672]
 - Exact layout, 2 × 20 characters: `V:00 K:00 E:9999 T:0` / ` θ:+00 Φ:+00 R:+000`.
+- Height [R: DLSTFRAG L10417]: after a GRAPHICS 7 row with a DLI (band colours on), `BLK1`, a
+  GRAPHICS 1 row (ANTIC mode 6, 8 scanlines, CHARSET glyphs), `BLK3`, a second GRAPHICS 1 row, `BLK1`:
+  a **21-scanline** band whose letters are as tall as the title line's. It replaces 7 playfield rows.
 - The letter is **T** with the tracking computer **off** and **C** with it **on** (matches the manual's
   "changes to C:2 when Tracking Computer is on").
 - R's last digit is a coarse 0–5; R shows ∞ when the target is out of range. V shows ∞ in hyperspace.
