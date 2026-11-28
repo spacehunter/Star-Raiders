@@ -17,6 +17,8 @@ import {
   panFor,
   programFor,
   renderProgram,
+  teletypeKeyProgram,
+  teletypeReturnProgram,
   toneHz,
   volumeGain,
   type Program,
@@ -373,5 +375,46 @@ describe('AudioContext lifecycle', () => {
     }
     expect(all).toHaveLength(6);
     expect(all.filter((c) => c.state !== 'closed')).toHaveLength(1);
+  });
+});
+
+describe('Bend 6: debrief teletype sounds', () => {
+  it('a printed character is a short POKEY chirp (≈1.1–1.4 kHz tone plus a noise click); a space is silent', () => {
+    for (const ch of 'STAR FLEET 0123456789+-:') {
+      const p = teletypeKeyProgram(ch);
+      if (ch === ' ') {
+        expect(p).toEqual([]);
+        continue;
+      }
+      expect(p.length * TICK_SECONDS).toBeLessThan(0.06);
+      const hz = toneHz(p[0][0].audf);
+      expect(hz).toBeGreaterThan(1050);
+      expect(hz).toBeLessThan(1450);
+      expect(p[0][0].audc & 0xf0).toBe(DIST_PURE);
+      expect(p[0][1].audc & 0xf0).toBe(DIST_NOISE);
+    }
+    // The pitch follows the character, so a line chatters instead of droning.
+    expect(new Set('ABCDEFGH'.split('').map((c) => teletypeKeyProgram(c)[0][0].audf)).size).toBeGreaterThan(4);
+  });
+
+  it('the carriage-return tick is soft, low noise', () => {
+    const p = teletypeReturnProgram();
+    expect(p.every((t) => (t[0].audc & 0xf0) === DIST_NOISE && (t[0].audc & 0x0f) <= 5)).toBe(true);
+  });
+
+  it('plays on its own voice through the master gain: mute silences it, spaces never start a source', () => {
+    const { synth, ctx } = makeSynth();
+    synth.play('starshipExplosion');
+    const before = ctx().sources.length;
+    expect(synth.teletype('teletypeKey', 'A')).toBe('played');
+    expect(synth.teletype('teletypeKey', ' ')).toBe('silent');
+    expect(synth.teletype('teletypeReturn')).toBe('played');
+    expect(synth.voices()).toMatchObject({ explosion: 'starshipExplosion', teletype: 'teletypeReturn' });
+    expect(ctx().sources.length - before).toBe(2);
+    synth.setMuted(true);
+    expect(ctx().master.gain.value).toBe(0);
+    synth.teletype('teletypeKey', 'B');
+    expect(synth.log[synth.log.length - 1]).toMatchObject({ event: 'teletypeKey', voice: 'teletype', muted: true });
+    synth.dispose();
   });
 });

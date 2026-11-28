@@ -7,6 +7,7 @@
  *                            [--query "stars=enhanced&crt=1"]   (extra URL parameters, e.g. settings)
  *                            [--sequence title-line]   (instead of the shots: numbered frames of a
  *                                                       timed sequence, e.g. for a GIF)
+ *                            [--frames N --every K]    (override a sequence's frame count / loops per frame)
  *                            [--touch 1]               (a touch-screen context: page.tap works)
  *                            [--audio 1]               (instead of the shots: the Phase 12 audio check,
  *                                                       see AUDIO_CHECK below)
@@ -26,7 +27,7 @@
  *   14-dc-photons  14a-dc-engines  14b-dc-shields  14c-dc-computer  14d-dc-scan-mirror  14e-dc-scan-destroyed
  *   14e2-dc-scan-no-computer  14f-dc-radio-frozen  14g-dc-radio-repaired  14h-chart-dc-colours  14i-repaired
  *   15-pause  15a-whats-wrong  16-novice-hint  16a-settings  16b-touch-controls  16c-dc-marks  16d-back-to-classic
- *   09-zero-energy (mission end)  09a-end-rank  09b-debrief  09c-attract-again  09d-idle-to-attract
+ *   09-zero-energy (mission end)  09a-end-rank  09a2-teletype-fade  09b-debrief  09c-attract-again  09d-idle-to-attract
  *
  * plus manifest.json with each file's SHA-256. Later phases reuse this script; add new
  * shots to SHOTS below rather than writing another harness.
@@ -40,12 +41,12 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
-  const opts = { seed: 1979, difficulty: 'NOVICE', width: 1280, height: 800, out: null, url: null, query: '', sequence: null, touch: '0', audio: '0' };
+  const opts = { seed: 1979, difficulty: 'NOVICE', width: 1280, height: 800, out: null, url: null, query: '', sequence: null, touch: '0', audio: '0', frames: null, every: null };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, '');
     if (!(key in opts)) throw new Error(`Unknown option --${key}`);
     const value = argv[++i];
-    opts[key] = ['seed', 'width', 'height'].includes(key) ? Number(value) : value;
+    opts[key] = ['seed', 'width', 'height', 'frames', 'every'].includes(key) ? Number(value) : value;
   }
   opts.out = resolve(opts.out ?? join(ROOT, 'captures', `seed-${opts.seed}`));
   return opts;
@@ -645,26 +646,37 @@ const SHOTS = [
       }),
   },
   {
-    // Phase 11 (§17.10): the end sequence on the title line reaches NEW RANK IS: / <rank>.
+    // Bend 6 (§17.10): the debrief teletype prints the end sequence; NEW RANK IS: and the rank are up.
     name: '09a-end-rank',
     run: async (sr) =>
       sr(() => {
         const rank = window.__sr.state.rating?.rank;
-        for (let i = 0; i < 1200 && window.__sr.state.title !== rank; i++) window.__sr.step(1);
+        const printed = () => (window.__sr.state.teletype?.shown ?? []).some((l) => l.text.startsWith(rank));
+        for (let i = 0; i < 2400 && !printed(); i++) window.__sr.step(1);
         window.__sr.step(20);
       }),
   },
   {
-    // Bend 6: after the end sequence, the debrief card with the score breakdown.
-    name: '09b-debrief',
+    // Bend 6: a fifth line starts; the block scrolls up and the oldest line fades out.
+    name: '09a2-teletype-fade',
     run: async (sr) =>
       sr(() => {
-        for (let i = 0; i < 1200 && window.__sr.session().mode !== 'debrief'; i++) window.__sr.step(1);
-        window.__sr.step(10);
+        const fading = () => (window.__sr.state.teletype?.shown ?? []).some((l) => l.fade > 0 && l.fade <= 0.6);
+        for (let i = 0; i < 2400 && !fading(); i++) window.__sr.step(1);
       }),
   },
   {
-    // Enter leaves the card: back to the attract mode.
+    // Bend 6: a key finishes the line, a second prints the rest: the score and PRESS START.
+    name: '09b-debrief',
+    run: async (sr, o, page) => {
+      await sr(() => window.__sr.step(30));
+      await page.keyboard.press('KeyZ');
+      await page.keyboard.press('KeyZ');
+      await sr(() => window.__sr.step(10));
+    },
+  },
+  {
+    // PRESS START (Enter) leaves the debrief: back to the attract mode.
     name: '09c-attract-again',
     run: async (sr, o, page) => {
       await page.keyboard.press('Enter');
@@ -717,8 +729,60 @@ const SEQUENCES = {
     },
     frames: 110,
     every: 6,
-    at: { 100: () => window.__key('Enter') },
+    // Bend 6: a key finishes the teletype line, a second prints the rest, then Enter is START.
+    at: { 95: () => window.__key('Enter'), 97: () => window.__key('Enter'), 100: () => window.__key('Enter') },
     probe: () => ({ mode: window.__sr.session().mode, outcome: window.__sr.state.missionOutcome, rating: window.__sr.state.rating?.title ?? null }),
+  },
+  // Bend 6: a whole debrief teletype, typed out untouched, then PRESS START back to the attract
+  // mode. Two aborted missions first give it EARLIER MISSIONS to print; the real mission ends with
+  // the ship destroyed after two Zylon sectors. Writes teletype.wav (the sounds, offline) too.
+  'debrief-teletype': {
+    setup: (d) => {
+      const toAttract = () => {
+        for (let i = 0; i < 600 && window.__sr.session().mode !== 'debrief'; i++) window.__sr.step(1);
+        for (let k = 0; k < 4 && window.__sr.session().mode === 'debrief'; k++) window.__key('Enter');
+        window.__sr.step(5);
+      };
+      for (let m = 0; m < 2; m++) {
+        window.__sr.start(d.difficulty, d.seed + 1 + m);
+        window.__sr.step(30 + 600 * m);
+        window.__sr.abort();
+        toAttract();
+      }
+      window.__sr.start(d.difficulty, d.seed);
+      window.__sr.step(30);
+      let sectors = 0;
+      for (const g of window.__sr.galaxy()) {
+        if (!g.zylons || sectors >= 2) continue;
+        window.__sr.teleport(g);
+        window.__sr.killSector();
+        sectors++;
+      }
+      window.__sr.step(400);
+      window.__sr.setShields(false);
+      window.__sr.step(4);
+      window.__sr.meteor(0, 0, 120);
+      for (let i = 0; i < 600 && window.__sr.session().mode !== 'debrief'; i++) window.__sr.step(1);
+      window.__doneAt = null;
+    },
+    frames: 760,
+    every: 2,
+    at: {},
+    // 1.5 s after PRESS START is up, press it.
+    each: () => {
+      const t = window.__sr.state.teletype;
+      if (!t?.done || window.__pressed) return;
+      window.__doneAt ??= t.loops;
+      if (t.loops - window.__doneAt >= 90) {
+        window.__pressed = true;
+        window.__key('Enter');
+      }
+    },
+    probe: () => {
+      const t = window.__sr.state.teletype;
+      return { mode: window.__sr.session().mode, loops: t?.loops ?? null, shown: t?.shown.map((l) => [l.text, l.row, l.fade]) ?? null };
+    },
+    audio: true,
   },
   // Phase 11: the SELECT and START buttons by touch: tap SELECT twice (WARRIOR), then START.
   'tap-start': {
@@ -1020,6 +1084,11 @@ const AUDIO_TAP = `(() => {
   window.__openContexts = () => window.__ctxs.filter((c) => c.state !== 'closed').length;
 })();`;
 
+/** Bend 6: Enter on the debrief teletype until it is back in the attract mode (finish line, print the rest, START). */
+async function leaveDebrief(page, sr) {
+  for (let i = 0; i < 4 && (await sr(() => window.__sr.session().mode)) === 'debrief'; i++) await page.keyboard.press('Enter');
+}
+
 async function audioCheck(page, sr, opts) {
   const report = { seed: opts.seed, events: {}, engine: {}, mute: {}, leak: [], demo: null };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1098,7 +1167,7 @@ async function audioCheck(page, sr, opts) {
 
   // 2. Mute, live: back into a mission, engines at speed 9, then N.
   await page.keyboard.press('Enter'); // skip the end sequence
-  await page.keyboard.press('Enter'); // leave the debrief
+  await leaveDebrief(page, sr);
   await page.keyboard.press('Enter'); // START
   await sr(() => { window.__sr.setSpeed(9); window.__sr.step(120); window.__sr.press('SHIELDS'); window.__sr.step(1); });
   await wait(250);
@@ -1118,9 +1187,9 @@ async function audioCheck(page, sr, opts) {
   // 3. Leak check: 5 restarts through the console (abort, skip, leave the debrief, START).
   for (let i = 1; i <= 5; i++) {
     await sr(() => window.__sr.abort());
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter'); // skip the end sequence
+    await leaveDebrief(page, sr);
+    await page.keyboard.press('Enter'); // START
     await sr(() => window.__sr.step(10));
     await wait(150); // close() settles on the audio thread
     report.leak.push(await sr(() => ({ created: window.__ctxs.length, open: window.__openContexts(), session: window.__sr.session().mode, state: window.__sr.audio().state })));
@@ -1234,7 +1303,10 @@ async function main() {
       await sr(seq.setup, { seed: opts.seed, difficulty: opts.difficulty });
       const titles = [];
       const probes = [];
-      for (let i = 0; i < seq.frames; i++) {
+      const frames = opts.frames ?? seq.frames;
+      const every = opts.every ?? seq.every;
+      const startLoop = seq.audio ? await sr(() => window.__sr.state.teletype?.loops ?? 0) : 0;
+      for (let i = 0; i < frames; i++) {
         if (seq.at[i]?.tap) await page.tap(seq.at[i].tap);
         else if (seq.at[i]) await sr(seq.at[i]);
         if (seq.each) await sr(seq.each);
@@ -1242,13 +1314,22 @@ async function main() {
         await page.screenshot({ path: join(dir, `${String(i).padStart(3, '0')}.png`), animations: 'disabled', caret: 'hide' });
         titles.push(await sr(() => window.__sr.state.title));
         if (seq.probe) probes.push(await sr(seq.probe));
-        for (let k = 1; k < seq.every; k++) {
+        for (let k = 1; k < every; k++) {
           if (seq.each) await sr(seq.each);
           await sr(() => window.__sr.step(1));
         }
       }
-      await writeFile(join(dir, 'titles.json'), JSON.stringify({ every: seq.every, titles, probes }, null, 2) + '\n');
-      console.log(`Wrote ${seq.frames} frames to ${dir}`);
+      await writeFile(join(dir, 'titles.json'), JSON.stringify({ every, titles, probes }, null, 2) + '\n');
+      if (seq.audio) {
+        // Frame i shows loop startLoop + 1 + i·every: the sounds go at the same times (60 loops/s).
+        const sounds = await sr(() => window.__sr.state.teletypeSounds ?? []);
+        const cues = sounds.map((e) => ({ ...e, t: Math.max(0, (e.loop - startLoop - 1) / 60) }));
+        const seconds = (frames * every) / 60 + 0.5;
+        const out = await sr(([c, sec]) => window.__sr.teletypeAudio(c, sec), [cues, seconds]);
+        await writeFile(join(dir, 'teletype.wav'), Buffer.from(out.wav, 'base64'));
+        console.log(`teletype.wav: ${out.played} sounds, ${seconds.toFixed(1)} s (frames at ${60 / every} fps)`);
+      }
+      console.log(`Wrote ${frames} frames to ${dir}`);
       return;
     }
 

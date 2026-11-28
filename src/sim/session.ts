@@ -15,7 +15,7 @@ import type { MissionOutcome } from '../rules/rating';
 import { IDLE_LOOPS, LOOP_HZ } from '../rules/timing';
 import type { Stick } from './motion';
 
-/** What the game is doing. `ending` is the title-line end sequence; `debrief` the card after it. */
+/** What the game is doing. `ending` is the end sequence's blank title line; `debrief` the teletype after it. */
 export type SessionMode = 'attract' | 'mission' | 'ending' | 'debrief';
 
 /** SELECT: the next mission level, wrapping after COMMANDER (§3). */
@@ -32,7 +32,12 @@ export type ConsoleCommand =
   | { type: 'select' }
   | { type: 'level'; level: MissionLevel }
   | { type: 'start' }
-  | { type: 'continue' };
+  | { type: 'continue' }
+  /** Bend 6: a key on the debrief teletype; `start` for the keys that leave it once all is printed. */
+  | { type: 'debrief'; start: boolean };
+
+/** Keys that are never a press on their own (modifiers and locks). */
+const MODIFIER = /^(?:Shift|Control|Alt|Meta|OS|CapsLock|NumLock|ScrollLock|Fn)/;
 
 /**
  * The console key for a key code in a session mode, or null. In a mission the console keys do
@@ -46,9 +51,10 @@ export function consoleCommand(mode: SessionMode, code: string): ConsoleCommand 
     if (d) return { type: 'level', level: LEVELS[Number(d[1]) - 1] };
     return null;
   }
-  if (mode === 'ending' || mode === 'debrief') {
-    if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Escape') return { type: 'continue' };
-  }
+  const startKey = code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Escape';
+  if (mode === 'ending' && startKey) return { type: 'continue' };
+  // The teletype: any key finishes the line, a second prints the rest; then START leaves.
+  if (mode === 'debrief' && code && !MODIFIER.test(code)) return { type: 'debrief', start: startKey };
   return null;
 }
 

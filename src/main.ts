@@ -4,8 +4,8 @@
  *
  * There is no separate title screen: the game itself is the attract screen (§17.11). One Game in
  * attract mode flies the demo; START replaces it with a mission Game; when the mission ends that
- * Game plays the end sequence over its own demo flight, the debrief card follows, and the same
- * Game goes back to the attract title.
+ * Game plays the end sequence over its own demo flight, the debrief teletype prints over it, and
+ * the same Game goes back to the attract title.
  */
 import './style.css';
 import { Game } from './game/Game';
@@ -17,7 +17,7 @@ import { consoleCommand, nextLevel, type SessionMode } from './sim/session';
 import type { Debrief } from './sim/debrief';
 import type { MissionLevel } from './rules/levels';
 import { AttractOverlay } from './ui/AttractOverlay';
-import { DebriefCard } from './ui/DebriefCard';
+import { debriefTeletypeLines } from './ui/debriefTeletype';
 import { audioKeyFor, audioKeyPatch } from './audio/keys';
 import { getSettings, updateSettings } from './core/settings';
 import { keyCodeOf } from './input/Input';
@@ -30,7 +30,6 @@ class StarRaiders {
   private level: MissionLevel = 'NOVICE';
   private mode: SessionMode = 'attract';
   private readonly attract: AttractOverlay;
-  private readonly debriefCard: DebriefCard;
   readonly touch: TouchControls;
 
   constructor(container: HTMLElement) {
@@ -43,8 +42,9 @@ class StarRaiders {
       speed: () => this.game.engineKey,
     });
     this.attract = new AttractOverlay(container, { select: () => this.select(), start: () => this.start() });
-    this.debriefCard = new DebriefCard(container, () => this.continue());
     window.addEventListener('keydown', this.onKeyDown);
+    // Bend 6: a tap or click anywhere on the screen works the debrief teletype (and skips the end sequence).
+    container.addEventListener('pointerdown', this.onPointerDown);
     // Power-on: NOVICE MISSION, then STAR RAIDERS / COPYRIGHT ATARI 1979 over the demo flight.
     this.game = new Game(container, this.level, { mode: 'attract' });
     this.game.start();
@@ -91,7 +91,6 @@ class StarRaiders {
     this.level = level;
     this.game.dispose();
     this.attract.hide();
-    this.debriefCard.hide();
     this.mode = 'mission';
     this.game = new Game(this.container, level, {
       mode: 'mission',
@@ -103,12 +102,34 @@ class StarRaiders {
     this.touch.sync();
   }
 
-  /** Enter / Space / Esc: skip the end sequence, or leave the debrief card. */
+  /** Enter / Space / Esc: skip the end sequence, or work the debrief teletype as START. */
   continue(): void {
     const mode = this.sessionMode;
     if (mode === 'ending') this.game.skipEndSequence();
-    else if (mode === 'debrief') this.backToAttract();
+    else if (mode === 'debrief') this.debriefPress(true);
   }
+
+  /**
+   * A key or tap on the debrief teletype: the first finishes the line, a second prints the rest.
+   * Once PRESS START is up, START (Enter, Space, Esc) or a tap goes back to the attract mode.
+   */
+  debriefPress(start: boolean): void {
+    if (this.sessionMode !== 'debrief') return;
+    if (this.game.teletypeDone) {
+      if (start) this.backToAttract();
+      return;
+    }
+    this.game.teletypePress();
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (e.button > 0) return;
+    const mode = this.sessionMode;
+    if (mode !== 'ending' && mode !== 'debrief') return;
+    e.preventDefault();
+    if (mode === 'ending') this.game.skipEndSequence();
+    else this.debriefPress(true);
+  };
 
   private showDebrief(d: Debrief): void {
     this.mode = 'debrief';
@@ -122,11 +143,10 @@ class StarRaiders {
       classNumber: r.classNumber,
       total: r.total,
     });
-    this.debriefCard.show(d, history);
+    this.game.showTeletype(debriefTeletypeLines(d, history));
   }
 
   private backToAttract(): void {
-    this.debriefCard.hide();
     this.mode = 'attract';
     this.touch.sync();
     this.game.showAttract(this.level);
@@ -163,6 +183,8 @@ class StarRaiders {
         return this.start();
       case 'continue':
         return this.continue();
+      case 'debrief':
+        return this.debriefPress(cmd.start);
     }
   };
 }
