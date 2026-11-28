@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionForKey, keyAction, stickDirForKey } from './Input';
+import { actionForKey, Input, keyAction, keyCodeOf, stickDirForKey } from './Input';
 
 // MANUAL_SPEC §4, §5; Part 4 bend 1.
 describe('key map', () => {
@@ -70,5 +70,80 @@ describe('pause, abort and unknown keys', () => {
     expect(keyAction('KeyR', 'r', wasd)).toBe('AFT');
     expect(keyAction('KeyQ', 'q', wasd)).toBe('SHIELDS');
     expect(keyAction('KeyW', 'w', wasd)).toBe('STICK_FORWARD');
+  });
+});
+
+// Phase 13: adb `input text` and some Android soft keyboards send key events with no `code`.
+describe('e.key fallback when e.code is empty', () => {
+  it('uses e.code when the browser gives one', () => {
+    expect(keyCodeOf({ code: 'KeyA', key: 'q' })).toBe('KeyA');
+  });
+
+  it('rebuilds letters, digits, Space and named keys from e.key', () => {
+    expect(keyCodeOf({ code: '', key: 'h' })).toBe('KeyH');
+    expect(keyCodeOf({ code: '', key: 'G' })).toBe('KeyG');
+    expect(keyCodeOf({ code: '', key: '7' })).toBe('Digit7');
+    expect(keyCodeOf({ code: '', key: ' ' })).toBe('Space');
+    expect(keyCodeOf({ code: '', key: 'Escape' })).toBe('Escape');
+    expect(keyCodeOf({ code: '', key: 'Enter' })).toBe('Enter');
+    expect(keyCodeOf({ code: '', key: 'Tab' })).toBe('Tab');
+    expect(keyCodeOf({ code: '', key: 'ArrowLeft' })).toBe('ArrowLeft');
+    expect(keyCodeOf({ code: '', key: '-' })).toBe('Minus');
+    expect(keyCodeOf({ key: '=' })).toBe('Equal');
+    expect(keyCodeOf({ code: '', key: 'Unidentified' })).toBe('');
+  });
+
+  it('so the game actions work from e.key alone', () => {
+    const s = { wasd: false };
+    expect(actionForKey(keyCodeOf({ code: '', key: 'h' }), s)).toBe('HYPERWARP');
+    expect(actionForKey(keyCodeOf({ code: '', key: '0' }), s)).toBe('SPEED_0');
+    expect(actionForKey(keyCodeOf({ code: '', key: ' ' }), s)).toBe('FIRE');
+    expect(stickDirForKey(keyCodeOf({ code: '', key: 'ArrowUp' }), s)).toBe('forward');
+  });
+
+  it('the Input class reads e.key when e.code is empty', () => {
+    const surface = { addEventListener() {}, removeEventListener() {} } as unknown as HTMLElement;
+    const handlers: Record<string, (e: unknown) => void> = {};
+    const g = globalThis as unknown as { window: unknown; document: unknown };
+    const saved = { window: g.window, document: g.document };
+    g.window = { addEventListener: (t: string, fn: (e: unknown) => void) => (handlers[t] = fn), removeEventListener() {} };
+    g.document = { addEventListener() {}, removeEventListener() {} };
+    try {
+      const input = new Input(surface);
+      const ev = (key: string) => ({ code: '', key, repeat: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() {} });
+      handlers.keydown(ev('g'));
+      handlers.keydown(ev('ArrowRight'));
+      expect(input.drain()).toEqual(['CHART', 'STICK_RIGHT']);
+      expect(input.readStick()).toEqual({ x: 1, y: 0 });
+      handlers.keyup(ev('ArrowRight'));
+      expect(input.readStick()).toEqual({ x: 0, y: 0 });
+    } finally {
+      g.window = saved.window;
+      g.document = saved.document;
+    }
+  });
+});
+
+// Bend 1: the on-screen stick is a level like a held key, and queues a new direction once.
+describe('touch stick in Input', () => {
+  it('reads as the stick and queues STICK_* on a new direction only', () => {
+    const surface = { addEventListener() {}, removeEventListener() {} } as unknown as HTMLElement;
+    const g = globalThis as unknown as { window: unknown; document: unknown };
+    const saved = { window: g.window, document: g.document };
+    g.window = { addEventListener() {}, removeEventListener() {} };
+    g.document = { addEventListener() {}, removeEventListener() {} };
+    try {
+      const input = new Input(surface);
+      input.setTouchStick({ x: -1, y: -1 });
+      input.setTouchStick({ x: -1, y: -1 });
+      expect(input.drain()).toEqual(['STICK_LEFT', 'STICK_FORWARD']);
+      expect(input.readStick()).toEqual({ x: -1, y: -1 });
+      input.setTouchStick({ x: 0, y: 0 });
+      expect(input.drain()).toEqual([]);
+      expect(input.readStick()).toEqual({ x: 0, y: 0 });
+    } finally {
+      g.window = saved.window;
+      g.document = saved.document;
+    }
   });
 });

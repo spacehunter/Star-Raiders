@@ -1,9 +1,10 @@
 /**
- * Player settings for the deliberate modern bends (docs/OVERHAUL_PLAN.md Part 4, bends 1–3).
+ * Player settings for the deliberate modern bends (docs/OVERHAUL_PLAN.md Part 4, bends 1–3, 5, 8, 9).
  * Rules and numbers never depend on these; they only change the look and the controls.
  *
  * Stored in localStorage; URL parameters override for one session (handy for captures):
  *   ?stars=classic|enhanced   ?crt=0|1   ?wasd=0|1   ?mouse=0|1   ?volume=0..10   ?mute=0|1
+ *   ?touch=auto|on|off   ?hints=0|1   ?slow=0|1   ?dcmarks=0|1
  */
 export interface Settings {
   /** Bend 3: 12 ROM stars ("classic") or about 48 ("enhanced"), same motion rules. */
@@ -21,9 +22,17 @@ export interface Settings {
   volume: number;
   /** Bend 8: all sound off (N key). */
   muted: boolean;
+  /** Bend 1: on-screen stick, FIRE and keys: on touch screens only (auto), always, or never. */
+  touch: 'auto' | 'on' | 'off';
+  /** Bend 5: NOVICE only, a small subtitle under the title line explaining its messages. */
+  hints: boolean;
+  /** Bend 9: NOVICE only, the whole game runs slower (the same loops, fewer per second). */
+  slowNovice: boolean;
+  /** Bend 9: Damage Control letters also underlined (damaged) or struck through (destroyed). */
+  dcMarks: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { stars: 'classic', crt: false, wasd: false, mouse: false, volume: 7, muted: false };
+export const DEFAULT_SETTINGS: Settings = { stars: 'classic', crt: false, wasd: false, mouse: false, volume: 7, muted: false, touch: 'auto', hints: true, slowNovice: false, dcMarks: true };
 
 const STORAGE_KEY = 'star-raiders.settings';
 
@@ -48,6 +57,12 @@ function load(): Settings {
     s.wasd = parseBool(q.get('wasd')) ?? s.wasd;
     s.mouse = parseBool(q.get('mouse')) ?? s.mouse;
     s.muted = parseBool(q.get('mute')) ?? s.muted;
+    const touch = q.get('touch');
+    if (touch === 'auto' || touch === 'on' || touch === 'off') s.touch = touch;
+    else if (touch !== null) s.touch = parseBool(touch) ? 'on' : 'off';
+    s.hints = parseBool(q.get('hints')) ?? s.hints;
+    s.slowNovice = parseBool(q.get('slow')) ?? s.slowNovice;
+    s.dcMarks = parseBool(q.get('dcmarks')) ?? s.dcMarks;
     const vol = q.get('volume');
     if (vol !== null && Number.isFinite(Number(vol))) s.volume = clampVolume(Number(vol));
   }
@@ -61,7 +76,8 @@ export function clampVolume(v: number): number {
 function pick(o: Record<string, unknown>): Partial<Settings> {
   const out: Partial<Settings> = {};
   if (o.stars === 'classic' || o.stars === 'enhanced') out.stars = o.stars;
-  for (const k of ['crt', 'wasd', 'mouse', 'muted'] as const) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
+  if (o.touch === 'auto' || o.touch === 'on' || o.touch === 'off') out.touch = o.touch;
+  for (const k of ['crt', 'wasd', 'mouse', 'muted', 'hints', 'slowNovice', 'dcMarks'] as const) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
   if (typeof o.volume === 'number' && Number.isFinite(o.volume)) out.volume = clampVolume(o.volume);
   return out;
 }

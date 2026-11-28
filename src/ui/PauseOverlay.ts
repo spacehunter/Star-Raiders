@@ -2,11 +2,12 @@
  * Part 4 bend 7: the pause menu (MANUAL_SPEC §5, §5.11). P (or Esc) stops the mission as the
  * original did; this small card adds the key help. Any key or a stick move goes on; X aborts the
  * mission and rates it (§3, the 800's Atari key). The buttons work by mouse or touch.
+ * SETTINGS swaps the key help for the settings panel (Phase 13) and KEYS swaps it back.
  */
 import { getSettings } from '../core/settings';
 import { ROM_RGB } from '../render/palette';
 import { pixelButton, textCanvas, type PixelLine } from './pixelText';
-import { optionChips } from './optionChips';
+import { settingsPanel } from './SettingsPanel';
 
 export interface PauseActions {
   resume(): void;
@@ -54,6 +55,7 @@ function fitCard(root: HTMLElement, card: HTMLElement): void {
 export class PauseOverlay {
   private readonly root: HTMLDivElement;
   private readonly actions: PauseActions;
+  private page: 'keys' | 'settings' = 'keys';
 
   constructor(container: HTMLElement, actions: PauseActions) {
     this.actions = actions;
@@ -73,21 +75,34 @@ export class PauseOverlay {
     return !this.root.hidden;
   }
 
-  show(): void {
+  /** Which page the card shows: the key help or the settings. */
+  get currentPage(): 'keys' | 'settings' {
+    return this.page;
+  }
+
+  show(page: 'keys' | 'settings' = this.visible ? this.page : 'keys'): void {
+    this.page = page;
     this.root.replaceChildren();
     const card = document.createElement('div');
     card.className = 'overlay-card';
+    card.dataset.page = page;
     const s = getSettings();
-    card.appendChild(textCanvas(pauseHelpLines(s.wasd, s), { pad: 2 }));
+    if (page === 'keys') {
+      card.appendChild(textCanvas(pauseHelpLines(s.wasd, s), { pad: 2 }));
+    } else {
+      card.appendChild(textCanvas([[['      SETTINGS', ROM_RGB.$FC]]], { pad: 2 }));
+      card.appendChild(settingsPanel(() => this.show('settings')));
+    }
     const buttons = document.createElement('div');
     buttons.className = 'overlay-buttons';
     buttons.append(
       pixelButton('RESUME', ROM_RGB.$B8, () => this.actions.resume(), 'resume-btn'),
+      page === 'keys'
+        ? pixelButton('SETTINGS', ROM_RGB.$AF, () => this.show('settings'), 'settings-btn')
+        : pixelButton('KEYS', ROM_RGB.$AF, () => this.show('keys'), 'keys-btn'),
       pixelButton('ABORT', ROM_RGB.$FC, () => this.actions.abort(), 'abort-btn')
     );
     card.appendChild(buttons);
-    // The look/control settings (bends 1–3), moved here from the attract title.
-    card.appendChild(optionChips(() => this.show()));
     this.root.appendChild(card);
     this.root.hidden = false;
     fitCard(this.root, card);
