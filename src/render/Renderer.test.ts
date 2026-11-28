@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROM_RGB } from './palette';
-import { backgroundColors, crosshairRects, FRAME_LINES, FRAME_W, frameRect, PANEL_LINES, PANEL_ROW_TOPS, SAFE_MARGIN } from './Renderer';
+import { ROM_OS_FONT, romGlyph } from './font';
+import { backgroundColors, crosshairRects, FRAME_LINES, FRAME_W, frameRect, lineTextRects, PANEL_LINES, PANEL_ROW_TOPS, SAFE_MARGIN } from './Renderer';
 
 // OVERHAUL_PLAN Phase 3/4 + Part 4 bends 2 and 4: 160 × 100 playfield and the 23-row panel band
 // at a crisp whole-number scale inside a safe margin.
@@ -73,5 +74,40 @@ describe('panel font', () => {
     for (const ch of 'V:0123456789 KET+-θΦR∞C') expect(ROM_PANEL_FONT[ch], ch).toHaveLength(8);
     expect(ROM_PANEL_FONT['0']).toEqual([0x00, 0x7f, 0x47, 0x47, 0x47, 0x47, 0x47, 0x7f]);
     expect(ROM_PANEL_FONT['θ']).toEqual([0x00, 0x1c, 0x3e, 0x63, 0x5d, 0x63, 0x3e, 0x1c]);
+  });
+});
+
+// MANUAL_SPEC §17.11, §18.1: the title line is an ANTIC GRAPHICS 1 row (R: DLSTFRAG L10440–10448):
+// 20 characters of 8 colour clocks by 8 scanlines, the wide, low letters of the original, in the
+// Atari OS ROM font (R: ROMCHARSET $E000).
+describe('title line text', () => {
+  it('uses the OS ROM glyphs byte for byte (checked against the 1979 title still)', () => {
+    expect(romGlyph('S')).toEqual([0x00, 0x3c, 0x60, 0x3c, 0x06, 0x06, 0x3c, 0x00]);
+    expect(romGlyph('E')).toEqual([0x00, 0x7e, 0x60, 0x7c, 0x60, 0x60, 0x7e, 0x00]);
+    expect(romGlyph('R')).toEqual([0x00, 0x7c, 0x66, 0x66, 0x7c, 0x6c, 0x66, 0x00]);
+    expect(romGlyph('1')).toEqual([0x00, 0x18, 0x38, 0x18, 0x18, 0x18, 0x7e, 0x00]);
+    expect(ROM_OS_FONT).toHaveLength(64);
+    expect(romGlyph('s')).toEqual(romGlyph('S'));
+    expect(romGlyph('θ')).toEqual(romGlyph(' '));
+  });
+
+  it('draws each font pixel one clock wide and one scanline (half a row) tall', () => {
+    const rects = lineTextRects('STAR RAIDERS', 8);
+    expect(rects.length).toBeGreaterThan(0);
+    for (const [, , w, h] of rects) {
+      expect(w).toBe(1);
+      expect(h).toBe(0.5);
+    }
+    const top = Math.min(...rects.map(([, y]) => y));
+    const bottom = Math.max(...rects.map(([, y, , h]) => y + h));
+    // Ink sits on scanlines 1–6 of the 8-scanline character row (OS font rows 0 and 7 are blank).
+    expect(top).toBe(8.5);
+    expect(bottom).toBe(11.5);
+    expect(Math.max(...rects.map(([x, , w]) => x + w))).toBeLessThanOrEqual(12 * 8);
+  });
+
+  it('cuts the line at 20 characters', () => {
+    const rects = lineTextRects('X'.repeat(30), 1);
+    expect(Math.max(...rects.map(([x, , w]) => x + w))).toBeLessThanOrEqual(160);
   });
 });

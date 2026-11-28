@@ -12,7 +12,7 @@ import { Game } from './game/Game';
 import type { DifficultyLevel } from './game/GameState';
 import { installDebugHook } from './core/debug';
 import { seedFromUrl, setSeed } from './core/rng';
-import { addRankRecord, loadRankHistory } from './core/rankHistory';
+import { addRankRecord } from './core/rankHistory';
 import { consoleCommand, nextLevel, type SessionMode } from './sim/session';
 import type { Debrief } from './sim/debrief';
 import type { MissionLevel } from './rules/levels';
@@ -117,7 +117,7 @@ class StarRaiders {
   }
 
   private showAttract(): void {
-    this.attract.show(this.level, loadRankHistory()[0] ?? null);
+    this.attract.show();
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {

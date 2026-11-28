@@ -6,6 +6,7 @@
 import { getSettings } from '../core/settings';
 import { ROM_RGB } from '../render/palette';
 import { pixelButton, textCanvas, type PixelLine } from './pixelText';
+import { optionChips } from './optionChips';
 
 export interface PauseActions {
   resume(): void;
@@ -39,6 +40,14 @@ export function pauseHelpLines(wasd: boolean): PixelLine[] {
   ];
 }
 
+/** Shrink the card (whole layout, crisp text) when the screen is too short or narrow for it. */
+function fitCard(root: HTMLElement, card: HTMLElement): void {
+  card.style.transform = '';
+  const room = 0.96;
+  const k = Math.min(1, (root.clientHeight * room) / card.offsetHeight, (root.clientWidth * room) / card.offsetWidth);
+  if (k < 1) card.style.transform = `scale(${k})`;
+}
+
 export class PauseOverlay {
   private readonly root: HTMLDivElement;
   private readonly actions: PauseActions;
@@ -49,7 +58,13 @@ export class PauseOverlay {
     this.root.className = 'overlay pause-overlay';
     this.root.hidden = true;
     container.appendChild(this.root);
+    window.addEventListener('resize', this.refit);
   }
+
+  private refit = (): void => {
+    const card = this.root.firstElementChild as HTMLElement | null;
+    if (!this.root.hidden && card) fitCard(this.root, card);
+  };
 
   get visible(): boolean {
     return !this.root.hidden;
@@ -67,8 +82,11 @@ export class PauseOverlay {
       pixelButton('ABORT', ROM_RGB.$FC, () => this.actions.abort(), 'abort-btn')
     );
     card.appendChild(buttons);
+    // The look/control settings (bends 1–3), moved here from the attract title.
+    card.appendChild(optionChips(() => this.show()));
     this.root.appendChild(card);
     this.root.hidden = false;
+    fitCard(this.root, card);
   }
 
   hide(): void {
@@ -76,6 +94,7 @@ export class PauseOverlay {
   }
 
   dispose(): void {
+    window.removeEventListener('resize', this.refit);
     this.root.remove();
   }
 }
