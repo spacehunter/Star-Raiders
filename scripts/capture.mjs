@@ -861,6 +861,55 @@ const SEQUENCES = {
 // Phase 7 (MANUAL_SPEC §17.3; R: DAMAGE): a hit reports ENGINES DESTROYED. The title line shows a
 // blank segment, DAMAGE CONTROL, then the queued subsystem phrase, which comes back every time the
 // line goes blank until docking. Key 9 gives key 5 and V jitters.
+// §17.7 / §17.10 (R: GAMELOOP step 27): shields off, a Zylon torpedo launched at us from 3072 KM
+// ahead (as in the atari800 reference): it hits, the ship explodes with the screen flashing random
+// colours, panel gone, engines off; 61 loops later the debrief teletype starts. One frame per step.
+SEQUENCES['ship-destroyed'] = {
+  setup: (d) => {
+    window.__sr.start(d.difficulty, d.seed);
+    window.__sr.step(30);
+    const here = window.__sr.state;
+    if (window.__sr.galaxy().find((g) => g.x === here.sectorX && g.y === here.sectorY)?.starbase) {
+      const empty = window.__sr.galaxy().find((g) => !g.starbase && !g.zylons);
+      window.__sr.teleport(empty);
+    }
+    window.__sr.setShields(false);
+    window.__sr.setSpeed(6);
+    window.__sr.step(60);
+    window.__sr.torpedo(64, 48, 3072);
+    // Run up to 6 frames before the hit, so frame 6 is the hit.
+    for (let i = 0; i < 200; i++) {
+      const p = window.__sr.zylons().pl2;
+      if (p.life <= 0 || p.z < 80 * 7) break;
+      window.__sr.step(1);
+    }
+  },
+  frames: 300,
+  every: 1,
+  at: {
+    // Taps and the fire key do not cut the explosion short.
+    20: () => window.__key('Space', ' '),
+  },
+  probe: () => window.__sr.ending() ?? { phase: window.__sr.state.phase },
+};
+
+// §17.10 (R: DECENERGY L9883): zero energy — the ENERGY readout blanks, the panel stays, the
+// engines run down to 0; 61 loops later the debrief teletype starts.
+SEQUENCES['zero-energy'] = {
+  setup: (d) => {
+    window.__sr.start(d.difficulty, d.seed);
+    window.__sr.step(30);
+    window.__sr.setSpeed(6);
+    window.__sr.step(60);
+    window.__sr.setEnergy(1);
+    for (let i = 0; i < 600 && window.__sr.state.phase === 'mission'; i++) window.__sr.step(1);
+  },
+  frames: 90,
+  every: 1,
+  at: {},
+  probe: () => window.__sr.ending() ?? { phase: window.__sr.state.phase },
+};
+
 SEQUENCES['damage-control'] = {
   setup: (d) => {
     window.__sr.start(d.difficulty, d.seed);
@@ -1178,7 +1227,8 @@ async function audioCheck(page, sr, opts) {
     window.__sr.step(4);
     window.__sr.meteor(0, 0, 120);
     for (let i = 0; i < 60 && window.__sr.state.phase === 'mission'; i++) window.__sr.step(1);
-    window.__sr.step(30);
+    // The ship-destroyed sequence cannot be skipped: let it play to the debrief.
+    for (let i = 0; i < 400 && window.__sr.session().mode === 'ending'; i++) window.__sr.step(1);
   });
   const audio = await sr(() => window.__sr.audio());
   report.counts = audio.counts;

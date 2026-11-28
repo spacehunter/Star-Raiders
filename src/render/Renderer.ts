@@ -173,11 +173,16 @@ export interface SpaceFrame {
   redAlertLife: number;
   /** Loops left of the shields-hit flash (random background colours). */
   hitFlash: number;
+  /**
+   * Our ship was destroyed (R: HITBADNESS $FF): the flash takes the raw RANDOM byte, any hue and
+   * brightness, instead of the shields-hit colours.
+   */
+  shipDestroyed?: boolean;
   /** Text on the front view's title line, or empty. (The aft view always shows AFT VIEW.) */
   title: string;
   /** Bend 6: the debrief teletype's lines and cursor (ui/teletype.ts), or null. */
   teletype?: TeletypeView | null;
-  /** The control panel, or null in the demo flight (attract mode, end sequence): a black band (§17.11). */
+  /** The control panel, or null in the demo flight (attract mode, end sequence): background colour (§17.11). */
   panel: PanelData | null;
 }
 
@@ -352,7 +357,8 @@ export class Renderer {
 
   private drawFrame(f: SpaceFrame): void {
     const { bg: baseBg, pf2 } = backgroundColors(f);
-    const bg = f.hitFlash > 0 ? atariColor(Math.floor(this.rng() * 256) & 0xf6) : baseBg;
+    const flashMask = f.shipDestroyed ? 0xfe : 0xf6;
+    const bg = f.hitFlash > 0 ? atariColor(Math.floor(this.rng() * 256) & flashMask) : baseBg;
 
     // The background register covers the playfield and the title line.
     this.rect(0, 0, FRAME_W, PANEL_TOP, bg);
@@ -393,7 +399,8 @@ export class Renderer {
     const objs = [...f.objects].sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
     for (const o of objs) for (const s of objectSprites(o, f.view, f.count256, this.rng)) this.drawSprite(s);
 
-    this.drawPanel(f.panel);
+    // Without the panel's display-list lines the background shows down to the bottom (R: MODDLST).
+    this.drawPanel(f.panel, bg);
   }
 
   private drawScan(f: ScanFrame): void {
@@ -489,9 +496,9 @@ export class Renderer {
    * coloured per PANELTXTTAB (K field pink, E field yellow, Φ and R labels pink/yellow, the rest
    * mint). The band is $90, flashing $44 on low energy and $26 with the shields out.
    */
-  private drawPanel(p: PanelData | null): void {
+  private drawPanel(p: PanelData | null, bg: string = ROM_RGB.$00): void {
     if (!p) {
-      this.rect(0, PANEL_TOP, FRAME_W, PANEL_LINES, ROM_RGB.$00);
+      this.rect(0, PANEL_TOP, FRAME_W, PANEL_LINES, bg);
       return;
     }
     this.rect(0, PANEL_TOP, FRAME_W, PANEL_LINES, p.band);

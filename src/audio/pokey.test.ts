@@ -139,10 +139,12 @@ describe('§17.12 noise effects', () => {
     expect(shield[0][0].audf).toBeGreaterThan(zylon[10][0].audf); // a larger divider: lower pitch
   });
 
-  it('starship explosion: 1 s of random-pitch noise and tone', () => {
+  it('starship explosion: 64 TICKs of random-pitch noise and tone over the shield explosion (R: NOISEHITLIFE)', () => {
     let n = 0;
     const p = programFor('starshipExplosion', () => (n = (n * 73 + 41) & 0xff));
-    expect(p.length * TICK_SECONDS).toBeCloseTo(1, 5);
+    expect(p.length).toBe(64);
+    const shield = programFor('shieldExplosion', () => 0);
+    for (let t = 0; t < shield.length; t++) expect(p[t].slice(1)).toEqual(shield[t]);
     expect(new Set(p.map((t) => t[0].audf)).size).toBeGreaterThan(20);
     expect(new Set(p.map((t) => t[0].audc & 0xf0))).toEqual(new Set([DIST_NOISE, DIST_PURE]));
   });

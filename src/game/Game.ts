@@ -22,11 +22,12 @@ import { MSG, PHRASE } from '../rules/messages';
 import { Galaxy, RadioFeed, GALAXY_COLUMNS, GALAXY_ROWS, type GalaxyEvent, type SectorPos } from '../sim/galaxy';
 import { Renderer, type SpaceFrame, type SpaceObject } from '../render/Renderer';
 import { buildScan, type ScanObject, type ScanPicture } from '../render/scan';
-import { resolveShipHit, VICINITY_MASK_TABLE, ZylonSim, type SimView, type ZylonEvent, type ZylonType } from '../sim/zylons';
+import { resolveShipHit, VICINITY_MASK_TABLE, visibleFragments, ZylonSim, type SimView, type ZylonEvent, type ZylonType } from '../sim/zylons';
 import { AttackComputer, trackingView, type AttackDisplay, type TrackedObject } from '../sim/attackComputer';
 import { CLASSIC_STARS, ENHANCED_STARS, Starfield, type StarView } from '../render/starfield';
 import type { SpaceView } from '../render/projection';
 import { IdleTimer, PauseControl, attractPhrase, endSequencePhrase } from '../sim/session';
+import { EndSequence, endingLoopRate } from '../sim/endSequence';
 import { buildDebrief, type Debrief } from '../sim/debrief';
 import { Teletype, lineText, type TeletypeEvent, type TeletypeLine, type TeletypePress } from '../ui/teletype';
 import { PauseOverlay } from '../ui/PauseOverlay';
@@ -73,6 +74,18 @@ export interface GameDebugApi {
   zylons(): Record<string, unknown>;
   attack(): Record<string, unknown>;
   meteor(x: number, y: number, z: number): void;
+  torpedo(x?: number, y?: number, z?: number): void;
+  ending(): {
+    outcome: MissionOutcome;
+    loops: number;
+    done: boolean;
+    phase: GamePhase;
+    hitFlash: number;
+    explosionLife: number;
+    fragments: number;
+    panel: boolean;
+    velocity: number;
+  } | null;
   setIdle(loops: number): void;
   pause(): void;
   abort(): void;
@@ -191,6 +204,8 @@ export class Game {
   /** §3 / §17.11: 32768 idle loops abort the mission to the attract mode. */
   private readonly idle = new IdleTimer();
   private debrief: Debrief | null = null;
+  /** The ending under way or last played (sim/endSequence.ts), or null before the first one. */
+  private ending: EndSequence | null = null;
   /** Bend 6: the debrief teletype printing over the demo flight, or null. */
   private teletype: Teletype | null = null;
   /** The teletype sounds played, by teletype loop (debug hook: recordings with sound). */
@@ -361,7 +376,9 @@ export class Game {
 
     if (this.phase !== 'mission') {
       // Attract mode and the end of the mission: the demo flight; the keys belong to the console.
-      this.clock.advance(deltaTime, this.demoLoop);
+      // While an explosion's fragments fly the loops run at the cartridge's slower pace.
+      const rate = this.phase === 'attract' ? 1 : endingLoopRate(this.zylons.explosion?.life ?? 0);
+      this.clock.advance(deltaTime * rate, this.demoLoop);
       if (this.teletype) this.playTeletype(this.teletype.advance(deltaTime));
       return;
     }
@@ -612,7 +629,8 @@ export class Game {
       randomByte: () => Math.floor(random() * 256),
     });
     if (r.destroyed) {
-      // SHIP DESTROYED BY ZYLON FIRE: the front view, then the end sequence (R: GAMEOVER).
+      // SHIP DESTROYED BY ZYLON FIRE (R: GAMELOOP step 27): the torpedo's explosion is already
+      // set off on us; front view, panel hidden, the screen flashes, then the end sequence.
       this.audio.play('starshipExplosion');
       this.switchView(ViewMode.FRONT);
       this.endMission('destroyed');
@@ -650,7 +668,7 @@ export class Game {
       {
         scan: scanState(d.sectorScan, d.computer),
         stars: this.hyperwarp.phase === 'hyperspace' ? [] : this.starfield.all,
-        fragments: this.zylons.explosion?.fragments ?? [],
+        fragments: visibleFragments(this.zylons.explosion),
         objects: this.scanObjects(),
         count8: this.clock.loops & 7,
       },
@@ -757,16 +775,25 @@ export class Game {
       energyUnits: this.energy.unitsUsed,
       starDate: this.clock.starDate,
     });
-    // R: GAMEOVER — the game drops into the demo flight (front view, no panel) and the end
-    // sequence starts with its blank title-line segment(s). Bend 6: its words then print on the
-    // debrief teletype instead of the title line, followed by the score, so they show once.
+    // R: GAMEOVER — the game drops into demo mode (front view) and the end sequence starts with
+    // its blank title-line segment. Each ending has its own picture meanwhile (sim/endSequence.ts):
+    // our ship's or the last Zylon's explosion plays out, the engines stop on a failed mission,
+    // and a destroyed ship hides the panel and flashes the screen. Bend 6: the words then print
+    // on the debrief teletype instead of the title line, followed by the score, so they show once.
+    const explosion = this.zylons.explosion;
+    const ending = new EndSequence(outcome);
+    this.ending = ending;
     this.phase = 'ending';
     this.pause.resume();
     this.audio.setPaused(false);
     this.pauseOverlay.hide();
+    const speedKey = this.gameState.targetEngineSpeed;
     this.enterDemoFlight();
+    this.zylons.explosion = explosion;
+    this.gameState.targetEngineSpeed = ending.style.stopEngines ? 0 : speedKey;
+    this.hitFlash = ending.style.flashLoops;
     this.controlPanel.title.clear();
-    this.controlPanel.setTitle(endSequencePhrase(outcome, []));
+    this.controlPanel.setTitle(endSequencePhrase(outcome, []).slice(0, 1));
   }
 
   /** The front view, an empty sector, no hyperwarp, no panel: the ship just cruises (§17.11). */
@@ -832,9 +859,9 @@ export class Game {
     }
   }
 
-  /** Skip the rest of the end sequence (Enter / Space / Esc). */
+  /** Skip the rest of the end sequence (Enter / Space / Esc), except while our ship blows up. */
   public skipEndSequence(): void {
-    if (this.phase === 'ending') this.finishEndSequence();
+    if (this.phase === 'ending' && (this.ending?.canSkip ?? true)) this.finishEndSequence();
   }
 
   private finishEndSequence(): void {
@@ -848,12 +875,17 @@ export class Game {
     const target = VELOCITY_TAB[this.gameState.targetEngineSpeed];
     this.shipVelocity = approachVelocity(this.shipVelocity, target);
     this.gameState.engineSpeed = keyForVelocity(this.shipVelocity);
-    const stick = this.debugStick ?? this.autopilot();
+    // R: GAMEOVER clears the stick deltas: the ship holds its course while the mission ends.
+    const holdCourse = this.phase === 'ending' || this.zylons.explosion !== null;
+    const stick = this.debugStick ?? (holdCourse ? STICK_CENTERED : this.autopilot());
     this.stick = stick;
-    // "Only a starfield will be displayed" (§3): no Zylons, meteors or starbase.
+    // "Only a starfield will be displayed" (§3): no Zylons, meteors or starbase; an explosion
+    // already under way plays out.
     this.starfield.loop(stick, this.shipVelocity, this.starView(), this.clock.loops & 7);
+    this.zylons.explosionLoop(stick, this.shipVelocity);
+    if (this.hitFlash > 0) this.hitFlash--;
     this.controlPanel.title.loop();
-    if (this.phase === 'ending' && this.controlPanel.title.current === null) this.finishEndSequence();
+    if (this.phase === 'ending' && this.ending?.loop()) this.finishEndSequence();
   };
 
   /** Bend: the demo ship cruises straight for 4–10 s, then banks or climbs gently for ½–1½ s. */
@@ -1293,17 +1325,19 @@ export class Game {
       // R: GAMELOOP "Skip during hyperspace": no stars drawn in hyperspace (§17.5).
       stars: warp.phase === 'hyperspace' ? [] : this.starfield.all,
       objects,
-      fragments: z.explosion?.fragments ?? [],
+      fragments: visibleFragments(z.explosion),
       count256: this.controlPanel.colors.count256,
       crosshair: this.crosshairShown(),
       attackComputer: this.attackDisplay(),
       shields: this.phase === 'mission' && this.controlPanel.colors.shieldsUp, // the demo flight has no shields
       redAlertLife: this.redAlertLife,
       hitFlash: this.hitFlash,
+      shipDestroyed: this.phase === 'ending' && this.ending?.outcome === 'destroyed',
       title: this.controlPanel.titleText(),
       teletype: this.teletype?.view() ?? null,
-      // §17.11: the demo flight (attract mode and the end sequence) has no control panel.
-      panel: this.phase === 'mission' ? this.panelData() : null,
+      // §17.11: the demo flight has no control panel; only a destroyed ship hides it during the
+      // end sequence (R: MODDLST in GAMELOOP step 27), the other endings keep it until the debrief.
+      panel: this.phase === 'mission' || (this.phase === 'ending' && this.ending?.style.panel) ? this.panelData() : null,
     };
   }
 
@@ -1645,6 +1679,23 @@ export class Game {
         const p = this.zylons.pl2;
         Object.assign(p, { kind: 'meteor', life: 60, x, y, z, vel: { x: 0, y: 0, z: -8 } });
       },
+      /** A Zylon torpedo launched at us from (x, y, z) KM: life 62, z-velocity −80 (R: MANEUVER L5838). */
+      torpedo: (x = 0, y = 0, z = 3072) => {
+        const p = this.zylons.pl2;
+        Object.assign(p, { kind: 'torpedo', life: 62, x, y, z, vel: { x: 0, y: 0, z: z >= 0 ? -80 : 80 } });
+      },
+      ending: () =>
+        this.ending && {
+          outcome: this.ending.outcome,
+          loops: this.ending.loops,
+          done: this.ending.done,
+          phase: this.phase,
+          hitFlash: this.hitFlash,
+          explosionLife: this.zylons.explosion?.life ?? 0,
+          fragments: visibleFragments(this.zylons.explosion).length,
+          panel: this.spaceFrame().panel !== null,
+          velocity: this.shipVelocity,
+        },
     };
   }
 
