@@ -1,0 +1,23 @@
+BEEPER PATTERNS: Star Raiders ROM (atari800 7.2.1, NTSC) vs remake, both rendered offline (no speakers)
+
+ROM BEEPPATTAB (L11373..): tone life / pause life (TICKs) / passes; every tone AUDC4 $A8 (volume 8)
+  transit 4/3/13   acknowledge 3/3/1 (3 tones)   damage report 33/none/3   starbase message 33/9/1
+Before this change: transit 3/3, damage report 6/2 vol 10, starbase message 12/2 vol 10 (acknowledge already right).
+Emulator memory trace (frames): transit 4 on/3 off x13; ack 3/3 x3; damage 33 x6 no gap; starbase 33 on/9 off x3.
+
+pattern                            tones   tone s   gap s  period s   span s  pitches Hz
+Hyperwarp transit       atari800      13    0.068   0.049     0.117    1.470  [1279, 1278]
+                        remake        13    0.068   0.048     0.117    1.468  [1278, 1279]
+                        diff                                  0.00%   -0.14%
+Acknowledge             atari800       3    0.051   0.049     0.100    0.251  [1880]
+                        remake         3    0.052   0.048     0.100    0.252  [1880]
+                        diff                                  0.00%    0.40%
+Damage report           atari800       6    0.551  -0.000     0.551    3.304  [492, 968]
+                        remake         6    0.550  -0.000     0.550    3.301  [492, 968]
+                        diff                                 -0.18%   -0.12%
+Message from starbase   atari800       3    0.547   0.152     0.700    1.948  [438, 492, 390]
+                        remake         3    0.552   0.150     0.701    1.950  [438, 492, 390]
+                        diff                                  0.14%    0.10%
+
+tone/gap from STFT band segmentation (1 ms hop, ~12 ms window, so short beeps read ~15 ms long / gaps short; same bias on both).
+Red alert was fixed in PR #23 (17 TICKs a tone, within 0.15%).
