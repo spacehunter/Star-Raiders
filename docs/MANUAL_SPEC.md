@@ -668,11 +668,11 @@ Values are from the disassembly. Line numbers are in `StarRaiders.source.asm.txt
 | Zylon explosion | tone sweep turning to loud noise, 0.8 s, delayed by torpedo flight time |
 | Shield explosion (you hit / starbase dies) | heavier noise burst, ~1 s |
 | Starship explosion | 1 s random-pitch noise/tone mix |
-| Hyperwarp transit | 1280 Hz beeps, 13× |
-| Red alert | alternating ≈490/330 Hz ($40 then $60), 17 TICKs each, no gap, 8× (≈4.5 s), AUDC $A8 [R: BEEPPATTAB L11374] |
-| Acknowledge (C, S, T, transfer) | three short ≈1880 Hz beeps |
-| Damage report | ≈490→970 Hz, 3× |
-| Message from starbase | ≈440, 490, 390 Hz tune |
+| Hyperwarp transit | 1280 Hz beeps, 13×: 4 TICKs on, 3 off [R: BEEPPATTAB L11373] |
+| Red alert | alternating ≈490/330 Hz ($40 then $60), 17 TICKs each, no gap, 8× (≈4.5 s) [R: BEEPPATTAB L11374]; every beeper tone is AUDC $A8 (volume 8) |
+| Acknowledge (C, S, T, transfer) | three short ≈1880 Hz beeps: 3 TICKs on, 3 off [R: BEEPPATTAB L11375] |
+| Damage report | ≈490→970 Hz, 3×: 33 TICKs a tone, no gap (≈3.3 s) [R: BEEPPATTAB L11376] |
+| Message from starbase | ≈440, 490, 390 Hz tune: 33-TICK notes, 9-TICK pauses (≈2.1 s) [R: BEEPPATTAB L11377] |
 
 ### 17.13 Display and colours [R: PFCOLORTAB L11463]
 - Screen: 160 × ~100 playfield (2-scanline pixels) + player/missile sprites. Only **12 stars**, each a
