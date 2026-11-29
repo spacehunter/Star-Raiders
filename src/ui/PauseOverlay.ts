@@ -8,6 +8,7 @@ import { getSettings } from '../core/settings';
 import { ROM_RGB } from '../render/palette';
 import { pixelButton, textCanvas, type PixelLine } from './pixelText';
 import { settingsPanel } from './SettingsPanel';
+import { onViewportChange } from './viewport';
 
 export interface PauseActions {
   resume(): void;
@@ -56,6 +57,7 @@ export class PauseOverlay {
   private readonly root: HTMLDivElement;
   private readonly actions: PauseActions;
   private page: 'keys' | 'settings' = 'keys';
+  private readonly unsubscribe: () => void;
 
   constructor(container: HTMLElement, actions: PauseActions) {
     this.actions = actions;
@@ -63,7 +65,7 @@ export class PauseOverlay {
     this.root.className = 'overlay pause-overlay';
     this.root.hidden = true;
     container.appendChild(this.root);
-    window.addEventListener('resize', this.refit);
+    this.unsubscribe = onViewportChange(this.refit);
   }
 
   private refit = (): void => {
@@ -113,7 +115,7 @@ export class PauseOverlay {
   }
 
   dispose(): void {
-    window.removeEventListener('resize', this.refit);
+    this.unsubscribe();
     this.root.remove();
   }
 }

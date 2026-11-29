@@ -6,12 +6,16 @@
  * portrait-like screens), whichever leaves the bigger frame. The playfield centre and the panel
  * readouts are therefore always clear.
  *
- *   side:    [F A]  ┌──────────┐  [C S]       bottom:   ┌──────────┐
- *            [G L]  │  frame   │  [T M]                 │  frame   │
- *                   │          │  [H P]                 └──────────┘
- *                   │          │  [- 6 +]       [0][1][2][3][4][5][6][7][8][9]
- *            (stick)└──────────┘  (FIRE)        [F][A][G][L][C][S][T][M][H][P]
- *                                               (stick)                (FIRE)
+ *   side:           ┌──────────┐              bottom:   ┌──────────┐
+ *                   │  frame   │  [C S]                 │  frame   │
+ *            [F A]  │          │  [T M]                 └──────────┘
+ *            [G L]  │          │  [H P]         [0][1][2][3][4][5][6][7][8][9]
+ *                   │          │  [- 6 +]       [F][A][G][L][C][S][T][M][H][P]
+ *            (stick)└──────────┘  (FIRE)        (stick)                (FIRE)
+ *
+ * Landscape screens (tablets and phones held sideways, the usual way to play) get the side
+ * columns whenever they cost at most one scale step; the columns hang from the bottom edge so
+ * every control is in thumb reach.
  *
  * All sizes are CSS pixels; the frame's scale `k` is in device pixels so it stays a whole number.
  */
@@ -101,15 +105,21 @@ function sideLayout(W: number, H: number, dpr: number, k: number): TouchLayout |
   const fy = Math.round((H - f.h) / 2 * dpr) / dpr;
   const leftX = (colW - (2 * btn + GAP)) / 2;
   const rightX = fx + f.w + (W - fx - f.w - (2 * btn + GAP)) / 2;
-  const grid = (x0: number, row: number, col: number): Box => ({ x: x0 + col * (btn + GAP), y: PAD + row * (btn + GAP), w: btn, h: btn });
+  // Each column is anchored to the bottom, where the thumbs rest: the keys sit just above the
+  // stick (left) and FIRE (right), a little apart from them, never up in the far corners.
+  const rightRows = 4 * btn + 3 * GAP; // C S / T M / H P / − digit +
+  const rightTop = H - PAD - fireD - (GAP + Math.min(2 * GAP, H - 2 * PAD - fireD - rightRows - GAP)) - rightRows;
+  const leftRows = 2 * btn + GAP; // F A / G L
+  const leftTop = H - PAD - stickD - (GAP + Math.min(2 * GAP, H - 2 * PAD - stickD - leftRows - GAP)) - leftRows;
+  const grid = (x0: number, y0: number, row: number, col: number): Box => ({ x: x0 + col * (btn + GAP), y: y0 + row * (btn + GAP), w: btn, h: btn });
   const keys: Box[] = [
-    grid(leftX, 0, 0), grid(leftX, 0, 1), // F A
-    grid(leftX, 1, 0), grid(leftX, 1, 1), // G L
-    grid(rightX, 0, 0), grid(rightX, 0, 1), // C S
-    grid(rightX, 1, 0), grid(rightX, 1, 1), // T M
-    grid(rightX, 2, 0), grid(rightX, 2, 1), // H P
+    grid(leftX, leftTop, 0, 0), grid(leftX, leftTop, 0, 1), // F A
+    grid(leftX, leftTop, 1, 0), grid(leftX, leftTop, 1, 1), // G L
+    grid(rightX, rightTop, 0, 0), grid(rightX, rightTop, 0, 1), // C S
+    grid(rightX, rightTop, 1, 0), grid(rightX, rightTop, 1, 1), // T M
+    grid(rightX, rightTop, 2, 0), grid(rightX, rightTop, 2, 1), // H P
   ];
-  const stepY = PAD + 3 * (btn + GAP);
+  const stepY = rightTop + 3 * (btn + GAP);
   const third = (2 * btn + GAP - 2 * 2) / 3;
   const speed: SpeedControl = {
     kind: 'stepper',
@@ -167,8 +177,8 @@ function maxScale(W: number, H: number, dpr: number): number {
 
 /**
  * Lay out the touch controls for a W × H CSS-pixel game area. Tries both arrangements from the
- * biggest frame down and keeps the one with the larger frame (ties: side columns when the screen
- * is wider than tall).
+ * biggest frame down. Portrait keeps the one with the larger frame (ties: the band below);
+ * landscape keeps the side columns unless the band gives a frame two or more steps bigger.
  */
 export function touchLayout(W: number, H: number, dpr = 1): TouchLayout {
   const kmax = maxScale(W, H, dpr);
@@ -180,17 +190,17 @@ export function touchLayout(W: number, H: number, dpr = 1): TouchLayout {
     return null;
   };
   let side = best(sideLayout);
+  const bottom = best(bottomLayout);
+  const landscape = W > H;
+  // Landscape: thumbs hold the sides, so side columns win unless they cost more than one step.
+  const sideWins = (s: TouchLayout, b: TouchLayout) => (landscape ? s.frame.k >= b.frame.k - 1 : s.frame.k > b.frame.k);
   // Narrow side columns make small keys and a small stick: give up one more scale step for
-  // comfortable ones when that is enough (e.g. the iPad in landscape).
+  // comfortable ones when that is enough (e.g. the iPad in landscape) and side columns still win.
   if (side && side.frame.k > 1 && side.frame.x < COMFORT_COL) {
     const roomier = sideLayout(W, H, dpr, side.frame.k - 1);
-    if (roomier && roomier.frame.x >= COMFORT_COL) side = roomier;
+    if (roomier && roomier.frame.x >= COMFORT_COL && (!bottom || sideWins(roomier, bottom))) side = roomier;
   }
-  const bottom = best(bottomLayout);
-  if (side && bottom) {
-    if (side.frame.k !== bottom.frame.k) return side.frame.k > bottom.frame.k ? side : bottom;
-    return W > H ? side : bottom;
-  }
+  if (side && bottom) return sideWins(side, bottom) ? side : bottom;
   return side ?? bottom ?? sideLayout(W, H, dpr, 1) ?? bottomFallback(W, H, dpr);
 }
 
