@@ -88,6 +88,16 @@ describe('§17.12 beeper patterns', () => {
     runs.forEach(([hz], i) => expect(near(hz, i % 2 ? 330 : 490)).toBe(true));
   });
 
+  it("red alert: the ROM's timing, 17 TICKs a tone, no gap, 272 TICKs, AUDC $A8 (BEEPPATTAB)", () => {
+    const p = beeperProgram(BEEP_PATTERNS.redAlert);
+    const runs = toneRuns(p);
+    expect(runs.map(([, n]) => n)).toEqual(Array(16).fill(17));
+    expect(p).toHaveLength(272);
+    expect(p.every((t) => t[0].audc === (DIST_PURE | 8))).toBe(true);
+    // atari800 capture of the cartridge: ≈4.54 s from first tone to silence.
+    expect(Math.abs(p.length * TICK_SECONDS - 4.54) / 4.54).toBeLessThan(0.03);
+  });
+
   it('acknowledge: three short ≈1880 Hz beeps', () => {
     const runs = toneRuns(beeperProgram(BEEP_PATTERNS.acknowledge));
     const t = runs.filter(([hz]) => hz > 0);

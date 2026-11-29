@@ -33,7 +33,7 @@ export function demoCues(): DemoCue[] {
     ['shieldExplosion', 0, 1.4],
     ['starshipExplosion', 0, 1.5],
     ['hyperwarpTransit', 0, 1.7],
-    ['redAlert', 0, 2.5],
+    ['redAlert', 0, 4.8], // the ROM's 272-TICK siren
     ['acknowledge', 0, 0.7],
     ['damageReport', 0, 1.1],
     ['starbaseMessage', 0, 1.2],
