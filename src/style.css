@@ -14,10 +14,9 @@ body {
 
 /*
  * The game fills the part of the screen nothing covers: inside the safe-area insets (notches,
- * rounded corners, home indicator). It is pinned to the four edges of the viewport instead of
- * sized in vh/dvh: an iPad home-screen web app keeps the old orientation's viewport height for
- * vh units after a rotation, which pushed the bottom of the frame (and SELECT/START on it) off
- * screen in landscape. Fixed insets follow the real viewport in every orientation.
+ * rounded corners, home indicator). It is pinned to the four edges of the viewport rather than
+ * sized in vh/dvh units, so it follows the real viewport in every orientation and after a
+ * rotation (the overlays re-lay out from its size: src/ui/viewport.ts).
  */
 #game-container {
   position: fixed;
