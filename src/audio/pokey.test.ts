@@ -88,13 +88,28 @@ describe('§17.12 beeper patterns', () => {
     runs.forEach(([hz], i) => expect(near(hz, i % 2 ? 330 : 490)).toBe(true));
   });
 
-  it("red alert: the ROM's timing, 17 TICKs a tone, no gap, 272 TICKs, AUDC $A8 (BEEPPATTAB)", () => {
-    const p = beeperProgram(BEEP_PATTERNS.redAlert);
+  // R: BEEPPATTAB, measured frame by frame in atari800 (tone runs and pauses in TICKs).
+  it.each([
+    ['hyperwarpTransit', 4, 3, 13, 91],
+    ['redAlert', 17, 0, 16, 272],
+    ['acknowledge', 3, 3, 3, 18],
+    ['damageReport', 33, 0, 6, 198],
+    ['starbaseMessage', 33, 9, 3, 126],
+  ] as const)("%s: the ROM's timing (%i-TICK tones, %i-TICK pauses, %i tones, %i TICKs, AUDC $A8)", (event, on, off, n, total) => {
+    const p = beeperProgram(BEEP_PATTERNS[event]);
     const runs = toneRuns(p);
-    expect(runs.map(([, n]) => n)).toEqual(Array(16).fill(17));
-    expect(p).toHaveLength(272);
-    expect(p.every((t) => t[0].audc === (DIST_PURE | 8))).toBe(true);
-    // atari800 capture of the cartridge: ≈4.54 s from first tone to silence.
+    const expected: Array<[boolean, number]> = [];
+    for (let i = 0; i < n; i++) {
+      expected.push([true, on]);
+      if (off) expected.push([false, off]);
+    }
+    expect(runs.map(([hz, len]) => [hz > 0, len])).toEqual(expected);
+    expect(p).toHaveLength(total);
+    expect(p.every((t) => t[0].audc === 0 || t[0].audc === (DIST_PURE | 8))).toBe(true);
+  });
+
+  it('red alert lasts as long as the atari800 capture (≈4.54 s)', () => {
+    const p = beeperProgram(BEEP_PATTERNS.redAlert);
     expect(Math.abs(p.length * TICK_SECONDS - 4.54) / 4.54).toBeLessThan(0.03);
   });
 

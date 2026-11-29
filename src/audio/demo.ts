@@ -35,8 +35,8 @@ export function demoCues(): DemoCue[] {
     ['hyperwarpTransit', 0, 1.7],
     ['redAlert', 0, 4.8], // the ROM's 272-TICK siren
     ['acknowledge', 0, 0.7],
-    ['damageReport', 0, 1.1],
-    ['starbaseMessage', 0, 1.2],
+    ['damageReport', 0, 3.5],
+    ['starbaseMessage', 0, 2.3],
   ];
   for (const [what, pan, gap] of events) {
     cues.push({ t, what, pan });

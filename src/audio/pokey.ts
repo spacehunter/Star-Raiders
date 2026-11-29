@@ -108,25 +108,26 @@ export interface BeepPattern {
 }
 
 /**
- * The beeper patterns (§17.12). Frequencies and counts are the spec's; the TICK lengths of each
- * tone and gap are not in the spec, they are chosen to sound like the cartridge.
+ * The beeper patterns (§17.12), timed as the ROM plays them (R: BEEPPATTAB L11373, BEEPFRQTAB
+ * L11380, SOUND L8114). Each 6-byte pattern gives the tone life and pause life in TICKs − 1
+ * (pause $FF: none) and the passes − 1; SOUND writes AUDC4 $A8 (pure tone, volume 8) for every
+ * tone and pauses after each tone, the last one included. All five checked frame by frame
+ * against the cartridge in atari800.
  */
 export const BEEP_PATTERNS: Readonly<Record<BeepEvent, BeepPattern>> = {
-  /** "1280 Hz beeps, 13×". */
-  hyperwarpTransit: { audf: [0x18], on: 3, off: 3, repeat: 13, volume: 8 },
+  /** "1280 Hz beeps, 13×": `$02,$02,$02,$03,$0C,$02`, 4-TICK beeps, 3-TICK pauses, 13 passes. */
+  hyperwarpTransit: { audf: [0x18], on: 4, off: 3, repeat: 13, volume: 8 },
   /**
-   * "alternating ≈490/330 Hz, 8×". Timing and volume are the ROM's (R: BEEPPATTAB L11374
-   * `$04,$03,$FF,$10,$07,$04`, BEEPFRQTAB `$40,$60`; SOUND L8114): each tone lives
-   * BEEPTONELIFE $10 + 1 = 17 TICKs, no pause ($FF), 8 passes, AUDC4 $A8 (pure tone, volume 8).
-   * 8 × 2 × 17 = 272 TICKs ≈ 4.5 s, a slow low-high siren; checked against atari800's audio.
+   * "alternating ≈490/330 Hz, 8×": `$04,$03,$FF,$10,$07,$04`, 17 TICKs a tone, no pause,
+   * 8 passes: 272 TICKs ≈ 4.5 s, a slow high-low siren.
    */
   redAlert: { audf: [0x40, 0x60], on: 17, off: 0, repeat: 8, volume: 8 },
-  /** "three short ≈1880 Hz beeps". */
+  /** "three short ≈1880 Hz beeps": `$07,$04,$02,$02,$00,$07`, 3-TICK beeps and pauses, 1 pass of $10,$10,$10. */
   acknowledge: { audf: [0x10], on: 3, off: 3, repeat: 3, volume: 8 },
-  /** "≈490→970 Hz, 3×". */
-  damageReport: { audf: [0x40, 0x20], on: 6, off: 2, repeat: 3, volume: 10 },
-  /** "≈440, 490, 390 Hz tune". */
-  starbaseMessage: { audf: [0x48, 0x40, 0x51], on: 12, off: 2, repeat: 1, volume: 10 },
+  /** "≈490→970 Hz, 3×": `$0B,$05,$FF,$20,$02,$0B`, 33 TICKs a tone, no pause, 3 passes (3.3 s). */
+  damageReport: { audf: [0x40, 0x20], on: 33, off: 0, repeat: 3, volume: 8 },
+  /** "≈440, 490, 390 Hz tune": `$0E,$06,$08,$20,$00,$0E`, 33-TICK notes, 9-TICK pauses, 1 pass. */
+  starbaseMessage: { audf: [0x48, 0x40, 0x51], on: 33, off: 9, repeat: 1, volume: 8 },
 };
 
 /**
