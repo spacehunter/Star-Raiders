@@ -30,6 +30,20 @@ export function projectOffset(coord: number, z: number): number | null {
   return MAPTO80[quotient];
 }
 
+/** R: SCREENROW — a PLAYER's vertical centre in Player/Missile rows (single-line resolution). */
+export const PM_CENTER_ROW = 122;
+
+/**
+ * R: SCREENROW for a PLAYER (X < NUMSPCOBJ.PL): the relative row is doubled (ASL) before the
+ * upper-half "INC; SBC", so y ≥ 0 gives 122 − (2·off + 1) and y < 0 gives 122 + 2·off. The PLAYER
+ * rows are therefore not the doubled playfield rows: above the centre they sit one scanline lower.
+ * (Checked on the ROM in atari800: the hyperwarp marker at y +256 KM is PL3ROWNEW 119, at
+ * −256 KM 124.)
+ */
+export function playerPmRow(y: number, rowOff: number): number {
+  return y >= 0 ? PM_CENTER_ROW - (2 * rowOff + 1) : PM_CENTER_ROW + 2 * rowOff;
+}
+
 export type SpaceView = 'FRONT' | 'AFT';
 
 export interface Pixel {

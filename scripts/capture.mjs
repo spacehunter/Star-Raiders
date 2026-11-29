@@ -1052,7 +1052,7 @@ function warpPilot() {
   }
   const m = w.marker;
   const tc = window.__pilotCol;
-  window.__sr.stick(m.col < tc ? -1 : m.col > tc ? 1 : 0, m.row < 118 ? 1 : m.row > 120 ? -1 : 0);
+  window.__sr.stick(m.col < tc ? -1 : m.col > tc ? 1 : 0, m.row < 119 ? 1 : m.row > 122 ? -1 : 0);
 }
 const warpProbe = () => {
   const s = window.__sr.state;
