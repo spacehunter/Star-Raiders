@@ -114,8 +114,13 @@ export interface BeepPattern {
 export const BEEP_PATTERNS: Readonly<Record<BeepEvent, BeepPattern>> = {
   /** "1280 Hz beeps, 13×". */
   hyperwarpTransit: { audf: [0x18], on: 3, off: 3, repeat: 13, volume: 8 },
-  /** "alternating ≈490/330 Hz, 8×". */
-  redAlert: { audf: [0x40, 0x60], on: 8, off: 0, repeat: 8, volume: 10 },
+  /**
+   * "alternating ≈490/330 Hz, 8×". Timing and volume are the ROM's (R: BEEPPATTAB L11374
+   * `$04,$03,$FF,$10,$07,$04`, BEEPFRQTAB `$40,$60`; SOUND L8114): each tone lives
+   * BEEPTONELIFE $10 + 1 = 17 TICKs, no pause ($FF), 8 passes, AUDC4 $A8 (pure tone, volume 8).
+   * 8 × 2 × 17 = 272 TICKs ≈ 4.5 s, a slow low-high siren; checked against atari800's audio.
+   */
+  redAlert: { audf: [0x40, 0x60], on: 17, off: 0, repeat: 8, volume: 8 },
   /** "three short ≈1880 Hz beeps". */
   acknowledge: { audf: [0x10], on: 3, off: 3, repeat: 3, volume: 8 },
   /** "≈490→970 Hz, 3×". */
