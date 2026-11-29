@@ -14,6 +14,7 @@ import { getSettings, onSettingsChange } from '../core/settings';
 import { FRAME_W, frameHeight, setFrameOverride, type FrameRect } from '../render/Renderer';
 import { ROM_RGB } from '../render/palette';
 import { textCanvas } from './pixelText';
+import { notifyViewportChange, onViewportChange } from './viewport';
 import { stickFromOffset, stickVector, TOUCH_KEYS, touchLayout, type Box, type Circle, type TouchLayout } from './touchLayout';
 
 export interface TouchHost {
@@ -73,6 +74,7 @@ export class TouchControls {
   private digitEls: HTMLElement[] = [];
   private stepDigit: HTMLElement | null = null;
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeViewport: () => void;
 
   constructor(container: HTMLElement, host: TouchHost) {
     this.container = container;
@@ -82,7 +84,7 @@ export class TouchControls {
     this.root.hidden = true;
     container.appendChild(this.root);
     window.addEventListener('pointerdown', this.onAnyPointer, true);
-    window.addEventListener('resize', this.onResize);
+    this.unsubscribeViewport = onViewportChange(this.onResize);
     this.unsubscribe = onSettingsChange(() => this.sync());
   }
 
@@ -121,7 +123,7 @@ export class TouchControls {
         this.root.replaceChildren();
         this.layoutKey = '';
         for (const v of ['--play-x', '--play-y', '--play-w', '--play-h']) this.container.style.removeProperty(v);
-        window.dispatchEvent(new Event('resize'));
+        notifyViewportChange();
       }
     }
     if (!this.active) return;
@@ -218,7 +220,7 @@ export class TouchControls {
 
     this.showSpeed(this.host.speed());
     // The frame and the chart moved: let the overlays and the chart lay out again.
-    if (notify) window.dispatchEvent(new Event('resize'));
+    if (notify) notifyViewportChange();
   }
 
   /** A control that acts on touch-down (no click delay), with a pressed look while held. */
@@ -287,7 +289,7 @@ export class TouchControls {
 
   dispose(): void {
     window.removeEventListener('pointerdown', this.onAnyPointer, true);
-    window.removeEventListener('resize', this.onResize);
+    this.unsubscribeViewport();
     this.unsubscribe();
     setFrameOverride(null);
     this.root.remove();

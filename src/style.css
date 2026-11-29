@@ -14,16 +14,17 @@ body {
 
 /*
  * The game fills the part of the screen nothing covers: inside the safe-area insets (notches,
- * rounded corners, home indicator) and the dynamic viewport height, so mobile browser bars
- * never hide the top or bottom of the frame.
+ * rounded corners, home indicator). It is pinned to the four edges of the viewport instead of
+ * sized in vh/dvh: an iPad home-screen web app keeps the old orientation's viewport height for
+ * vh units after a rotation, which pushed the bottom of the frame (and SELECT/START on it) off
+ * screen in landscape. Fixed insets follow the real viewport in every orientation.
  */
 #game-container {
   position: fixed;
   top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
   left: env(safe-area-inset-left, 0px);
-  width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 

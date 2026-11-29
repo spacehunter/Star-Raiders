@@ -21,6 +21,7 @@ import { ARRIVAL_MARKER_COLOR, markerLook, markerOrigin } from '../sim/chartCurs
 import type { ChartPoint } from '../sim/hyperwarp';
 import { SUBSYSTEMS, SUBSYSTEM_LETTER, type DamageStatus, type SubsystemStatus } from '../rules/damage';
 import { GALAXY_COLUMNS, GALAXY_ROWS, type SectorInfo, type SectorPos } from '../sim/galaxy';
+import { onViewportChange } from '../ui/viewport';
 
 /**
  * §17.4 chart symbol sprites, 8 × 8: the left column and bottom row are the grid lines,
@@ -163,6 +164,7 @@ export class GalacticChart {
   private last: ChartData | null = null;
   /** Number of times the chart was actually drawn (debug/evidence). */
   public renders = 0;
+  private readonly unsubscribeViewport: () => void;
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
@@ -189,7 +191,7 @@ export class GalacticChart {
     container.appendChild(this.root);
     this.ctx = this.canvas.getContext('2d')!;
     this.markerCtx = this.markerCanvas.getContext('2d')!;
-    window.addEventListener('resize', this.onResize);
+    this.unsubscribeViewport = onViewportChange(this.onResize);
   }
 
   public show(): void {
@@ -390,7 +392,7 @@ export class GalacticChart {
   }
 
   public dispose(): void {
-    window.removeEventListener('resize', this.onResize);
+    this.unsubscribeViewport();
     this.root.remove();
   }
 }

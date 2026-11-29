@@ -7,10 +7,10 @@
  * away after a few seconds and comes back on any tap, mouse move or key. The level shows only through the title
  * line; the look/control settings live in the pause menu.
  */
-import { frameRect, PLAYFIELD_ROWS_FOR_OVERLAY } from './layout';
+import { attractConsoleRect } from './layout';
 import { ROM_RGB } from '../render/palette';
-import { PANEL_LINES } from '../render/Renderer';
 import { pixelButton, romTextCanvas } from './pixelText';
+import { onViewportChange } from './viewport';
 
 export interface ConsoleActions {
   select(): void;
@@ -26,6 +26,7 @@ export class AttractOverlay {
   private readonly select: HTMLButtonElement;
   private readonly start: HTMLButtonElement;
   private fadeTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly unsubscribe: () => void;
 
   constructor(container: HTMLElement, actions: ConsoleActions) {
     this.container = container;
@@ -36,7 +37,7 @@ export class AttractOverlay {
     this.start = pixelButton('START', ROM_RGB.$A6, () => actions.start(), 'start-btn', romTextCanvas('START', ROM_RGB.$A6));
     this.root.append(this.select, this.start);
     container.appendChild(this.root);
-    window.addEventListener('resize', this.layout);
+    this.unsubscribe = onViewportChange(this.layout);
     // Any sign of a player brings the control back. Capture phase, so a tap on a faded button
     // only wakes it (the click is swallowed below) instead of starting a game unseen.
     window.addEventListener('pointerdown', this.onPointerDown, true);
@@ -104,11 +105,11 @@ export class AttractOverlay {
   /** Sit on the black band below the playfield (where the panel is in a mission), in CSS pixels. */
   private layout = (): void => {
     if (this.root.hidden) return;
-    const r = frameRect(this.container.clientWidth, this.container.clientHeight);
+    const r = attractConsoleRect(this.container.clientWidth, this.container.clientHeight, window.devicePixelRatio || 1);
     this.root.style.left = `${r.x}px`;
     this.root.style.width = `${r.w}px`;
-    this.root.style.top = `${r.y + PLAYFIELD_ROWS_FOR_OVERLAY * r.k}px`;
-    this.root.style.height = `${PANEL_LINES * r.k}px`;
+    this.root.style.top = `${r.y}px`;
+    this.root.style.height = `${r.h}px`;
     // The labels are title-line text (GRAPHICS 1): one colour clock wide, one scanline tall.
     for (const btn of [this.select, this.start]) {
       const c = btn.firstElementChild as HTMLCanvasElement;
@@ -120,7 +121,7 @@ export class AttractOverlay {
 
   dispose(): void {
     this.clearTimer();
-    window.removeEventListener('resize', this.layout);
+    this.unsubscribe();
     window.removeEventListener('pointerdown', this.onPointerDown, true);
     window.removeEventListener('pointermove', this.onPointerMove, true);
     window.removeEventListener('keydown', this.wake, true);
