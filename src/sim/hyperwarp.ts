@@ -28,7 +28,7 @@
  */
 import { calcWarp, CHART_COLUMN_UNITS, CHART_ROW_UNITS, veerMask, veerVelocity } from '../rules/warp';
 import { hyperwarpSteeringRequired, type MissionLevel } from '../rules/levels';
-import { projectOffset } from '../render/projection';
+import { playerPmRow, projectOffset } from '../render/projection';
 import { rotatePitch, rotateYaw, type Point3, type Stick } from './motion';
 
 /** R: KEYBOARD 'H' — NEWVELOCITY := 255. */
@@ -97,7 +97,7 @@ export function markerPm(p: Point3, prev: { col: number; row: number }): { col: 
   const col = p.x >= 0 ? PM_CENTER_COL + colOff : PM_CENTER_COL - (colOff + 1);
   const rowOff = projectOffset(p.y, p.z);
   if (rowOff === null || rowOff >= 50) return { col, row: PM_OFFSCREEN_ROW };
-  const row = p.y >= 0 ? PM_CENTER_ROW - 2 * (rowOff + 1) : PM_CENTER_ROW + 2 * rowOff;
+  const row = playerPmRow(p.y, rowOff);
   return { col, row };
 }
 

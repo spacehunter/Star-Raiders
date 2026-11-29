@@ -13,7 +13,7 @@
  *
  * Bytes below are copied from the ROM; each byte is one row, bit 7 the leftmost pixel.
  */
-import { CENTER_COL, CENTER_ROW, projectPoint, type SpaceView } from './projection';
+import { CENTER_COL, CENTER_ROW, playerPmRow, projectOffset, projectPoint, type SpaceView } from './projection';
 
 /** R: SHAP.* shape types (PL0SHAPTYPE >> 4). */
 export const SHAPE = {
@@ -160,9 +160,17 @@ export interface SpritePlacement {
 }
 
 /**
+ * PM row of the playfield's first scanline: a PLAYER whose PIXELROWNEW is r has its top shape row
+ * on playfield scanline r − 24. Measured on the ROM in atari800: the cross hairs' horizontal bar
+ * (playfield row 50, scanlines 100–101) runs exactly through the gap of the hyperwarp marker at
+ * PM row 119 (rows 95–106), and the marker at PM row 124 starts on scanline 100.
+ */
+export const PM_ROW_SCANLINE0 = 24;
+
+/**
  * Where a PLAYER object is drawn in a view, or null when it is not on screen (R steps 12 and
- * 15; SCREENCOLUMN/SCREENROW place a PLAYER 3 PM pixels left of the projected column and with
- * its top one playfield row above the projected row).
+ * 15; SCREENCOLUMN places a PLAYER 3 PM pixels left of the projected column, SCREENROW its top
+ * at PM row 122 − (2·off + 1) above the centre and 122 + 2·off below it, see playerPmRow).
  */
 export function placeSprite(type: ShapeType, x: number, y: number, z: number, view: SpaceView): SpritePlacement | null {
   const hi = viewDistanceHi(z, view);
@@ -171,7 +179,8 @@ export function placeSprite(type: ShapeType, x: number, y: number, z: number, vi
   if (!px) return null;
   const range = rangeIndex(hi);
   const cell = shapeCell(range);
-  return { type, range, cell, col: px.col - 3, line: 2 * (px.row - 1), rows: shapeRows(type, cell) };
+  const line = playerPmRow(y, projectOffset(y, z)!) - PM_ROW_SCANLINE0;
+  return { type, range, cell, col: px.col - 3, line, rows: shapeRows(type, cell) };
 }
 
 /** R: PLSTARBAOFFTAB — the starbase wings sit 8 PM pixels left and right of the centre, 4 scanlines lower. */

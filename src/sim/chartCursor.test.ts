@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng';
 import { calcWarp } from '../rules/warp';
 import { ARRIVAL_MARKER_COLOR, CHART_CURSOR_ROM_UNITS_PER_LOOP, CHART_CURSOR_UNITS_PER_LOOP, ChartCursorMover, markerLook, markerOrigin, type ChartStick } from './chartCursor';
-import { CHART_START, chartSector, Hyperwarp, HYPERSPACE_VELOCITY, MARKER_CENTER_COL, steeredArrival, vicinityIndex, WARP_NEW_VELOCITY, type WarpEvent } from './hyperwarp';
+import { CHART_START, chartSector, Hyperwarp, HYPERSPACE_VELOCITY, vicinityIndex, WARP_NEW_VELOCITY, type WarpEvent } from './hyperwarp';
 import { approachVelocity } from './motion';
 import { LOOP_HZ } from '../rules/timing';
 import { combineChartStick, padChartAxis } from '../input/Input';
@@ -105,14 +105,14 @@ describe('§17.5 off-centre cursor lands with its offset (Phase 8 landing)', () 
     p = hold(p, { x: -1, y: -1 }, LPP * 6, m).p;
     expect(chartSector(p)).toEqual({ x: 11, y: 2 });
     const topLeft = flyNovice(p);
-    expect(topLeft.arrival).toEqual(steeredArrival(p, MARKER_CENTER_COL, 118));
+    expect(topLeft.arrival).toEqual(p);
     expect(topLeft.sector).toEqual({ x: 11, y: 2 });
     expect(topLeft.vicinityIndex).toBe(vicinityIndex(p.row));
 
     const q = hold(hold(p, { x: 1, y: 0 }, LPP * 2, m).p, { x: 0, y: 1 }, LPP * 12, m).p;
     expect(chartSector(q)).toEqual({ x: 11, y: 2 });
     const bottomRight = flyNovice(q);
-    expect(bottomRight.arrival).toEqual(steeredArrival(q, MARKER_CENTER_COL, 118));
+    expect(bottomRight.arrival).toEqual(q);
     expect(bottomRight.arrival.col % 8).not.toBe(topLeft.arrival.col % 8);
     expect(bottomRight.vicinityIndex).not.toBe(topLeft.vicinityIndex);
   });

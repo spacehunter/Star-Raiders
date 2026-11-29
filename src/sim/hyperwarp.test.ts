@@ -9,6 +9,7 @@ import {
   Hyperwarp,
   HYPERSPACE_VELOCITY,
   MARKER_CENTER_COL,
+  MARKER_CENTER_ROW,
   markerPm,
   steeredArrival,
   TRAIL_VELOCITY,
@@ -27,13 +28,13 @@ const HANDS_OFF: Pilot = () => ({ x: 0, y: 0 });
 
 /**
  * A scripted pilot: keep the marker's PM column on `col` and its row between the two rows a
- * centred marker can take (118/120). Stick left moves the marker right, stick back moves it down.
+ * centred marker can take (119–122). Stick left moves the marker right, stick back moves it down.
  */
 function holdAt(col: number): Pilot {
   return (w) => {
     const m = w.marker;
     const x = m.col < col ? -1 : m.col > col ? 1 : 0;
-    const y = m.row < 118 ? 1 : m.row > 120 ? -1 : 0;
+    const y = m.row < 119 ? 1 : m.row > 122 ? -1 : 0;
     return { x, y } as Stick;
   };
 }
@@ -121,8 +122,16 @@ describe('§17.5 rules: VEERMASK and the marker', () => {
     expect(veerVelocity(0x85, 0xff)).toBe(-21); // bit 7 is the sign
   });
 
-  it('the marker starts centred: PM column 125, row 118 (x 0, y +256 KM, z $1F00)', () => {
-    expect(markerPm({ x: 0, y: 256, z: 0x1f00 }, { col: 0, row: 0 })).toEqual({ col: 125, row: 118 });
+  it('the marker starts centred: PM column 125, row 119 (x 0, y +256 KM, z $1F00), as PL3ROWNEW in the ROM', () => {
+    expect(markerPm({ x: 0, y: 256, z: 0x1f00 }, { col: 0, row: 0 })).toEqual({ col: 125, row: MARKER_CENTER_ROW });
+    // R: SCREENROW below the centre: 122 + 2·off (y −256 KM is PL3ROWNEW 124 in atari800).
+    expect(markerPm({ x: 0, y: -256, z: 0x1f00 }, { col: 0, row: 0 })).toEqual({ col: 125, row: 124 });
+  });
+
+  it('a hands-off jump lands exactly on the chosen point (no offset from the start position)', () => {
+    const chosen = { col: 8 * 5 + 3, row: 16 * 3 + 7 };
+    const m = markerPm({ x: 0, y: 256, z: 0x1f00 }, { col: 0, row: 0 });
+    expect(steeredArrival(chosen, m.col, m.row)).toEqual(chosen);
   });
 });
 
@@ -130,14 +139,14 @@ describe('§17.5 landing offset', () => {
   const chosen = { col: 8 * 5 + 3, row: 16 * 3 + 7 }; // sector (5, 3)
 
   it('a centred marker lands in the chosen sector', () => {
-    expect(chartSector(steeredArrival(chosen, 125, 118))).toEqual({ x: 5, y: 3 });
-    expect(chartSector(steeredArrival(chosen, 125, 120))).toEqual({ x: 5, y: 3 });
+    expect(chartSector(steeredArrival(chosen, 125, 119))).toEqual({ x: 5, y: 3 });
+    expect(chartSector(steeredArrival(chosen, 125, 122))).toEqual({ x: 5, y: 3 });
   });
 
   it('8 PM columns off-centre is one sector sideways', () => {
-    expect(chartSector(steeredArrival(chosen, 125 + 8, 118))).toEqual({ x: 6, y: 3 });
-    expect(chartSector(steeredArrival(chosen, 125 - 8, 118))).toEqual({ x: 4, y: 3 });
-    expect(chartSector(steeredArrival(chosen, 125 + 16, 118))).toEqual({ x: 7, y: 3 });
+    expect(chartSector(steeredArrival(chosen, 125 + 8, 119))).toEqual({ x: 6, y: 3 });
+    expect(chartSector(steeredArrival(chosen, 125 - 8, 119))).toEqual({ x: 4, y: 3 });
+    expect(chartSector(steeredArrival(chosen, 125 + 16, 119))).toEqual({ x: 7, y: 3 });
   });
 
   it('16 PM rows off-centre is one sector up or down', () => {
@@ -201,7 +210,7 @@ describe('§9 acceptance: scripted PILOT jumps', () => {
           if (w.phase === 'accel') {
             expect(w.marker.vx).toBe(0);
             expect(w.marker.vy).toBe(0);
-            expect([w.marker.col, w.marker.row]).toEqual([125, 118]);
+            expect([w.marker.col, w.marker.row]).toEqual([125, 119]);
           }
           return false;
         },
