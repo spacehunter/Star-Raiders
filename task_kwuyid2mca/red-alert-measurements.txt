@@ -1,0 +1,18 @@
+RED ALERT: Star Raiders ROM (atari800 7.2.1, NTSC) vs remake, all rendered offline (no speakers)
+
+ROM (Lorenz Wiest disassembly): BEEPPATTAB L11374 = $04,$03,$FF,$10,$07,$04; BEEPFRQTAB = $40,$60,$FF
+  tone life $10+1 = 17 TICKs, pause $FF = none, repeat $07+1 = 8 passes, AUDC4 = $A8 (pure tone, vol 8)
+  Emulator memory trace: tones change every 17 frames (frames 301..573 = 272 frames).
+
+                      atari800 ROM   remake (new)   diff     remake (before)
+High tone ($40)       491.7 Hz       491.7 Hz       0.0%     491.6 Hz
+Low tone ($60)        329.5 Hz       329.5 Hz       0.0%     329.4 Hz
+Order                 H,L x8         H,L x8         same     H,L x8
+Tone length           0.2838 s       0.2834 s      -0.15%    0.1334 s (-53%)
+Gap between tones     none           none           same     none
+Cycles (H+L pairs)    8              8              same     8
+Total duration        4.541 s        4.534 s       -0.15%    2.135 s (-53%)
+Volume (AUDC)         8              8              same     10
+
+The 0.15% is NTSC's 59.92 Hz frame rate vs the remake's 60 Hz TICK.
+Measured with STFT band energy (segmentation) + zero-crossing pitch over each tone.
