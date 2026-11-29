@@ -23,6 +23,7 @@ import { getSettings, updateSettings } from './core/settings';
 import { keyCodeOf } from './input/Input';
 import { TouchControls } from './ui/TouchControls';
 import { registerServiceWorker } from './pwa';
+import { installDiag } from './diag';
 
 class StarRaiders {
   private readonly container: HTMLElement;
@@ -198,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const app = new StarRaiders(container);
   registerServiceWorker();
+  installDiag();
 
   if (new URLSearchParams(window.location.search).get('debug') === '1') {
     installDebugHook({
