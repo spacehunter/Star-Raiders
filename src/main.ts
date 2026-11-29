@@ -189,7 +189,19 @@ class StarRaiders {
   };
 }
 
+/**
+ * No zooming the game (touch-action: none in style.css covers taps; these cover what iOS still
+ * zooms by itself): a double tap anywhere, and Safari's pinch gesture events.
+ */
+function blockZoom(): void {
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  blockZoom();
   const container = document.getElementById('game-container');
   if (!container) {
     console.error('Game container not found');

@@ -13,6 +13,20 @@ body {
 }
 
 /*
+ * A game screen, not a page: no double-tap or pinch zoom, no text selection or callout on a long
+ * press. A tap that misses FIRE and lands next to it must never zoom the view. Taps still click.
+ */
+html,
+body,
+#game-container {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
  * The game fills the part of the screen nothing covers: inside the safe-area insets (notches,
  * rounded corners, home indicator). It is pinned to the four edges of the viewport rather than
  * sized in vh/dvh units, so it follows the real viewport in every orientation and after a
