@@ -85,12 +85,12 @@ describe('the explosion plays out under the end sequence', () => {
     expect(e.fragments).toHaveLength(EXPLOSION_FRAGMENTS);
     for (const f of e.fragments) expect(Math.abs(f.z)).toBeLessThan(256);
 
-    // The end sequence: only the explosion moves, loop by loop, through the lead and beyond.
+    // The end sequence: the explosion moves, loop by loop, through the lead and beyond.
     const end = new EndSequence('destroyed');
-    while (!end.loop()) sim.explosionLoop({ x: 0, y: 0 }, 0);
+    while (!end.loop()) sim.demoLoop({ x: 0, y: 0 }, 0);
     expect(sim.explosion).not.toBeNull();
     expect(sim.explosion!.life).toBeGreaterThan(EXPLOSION_LIFE - END_LEAD_LOOPS - 2);
-    while (sim.explosion) sim.explosionLoop({ x: 0, y: 0 }, 0);
+    while (sim.explosion) sim.demoLoop({ x: 0, y: 0 }, 0);
   });
 
   it('fragments thin out over the last 23 loops (R: MAXSPCOBJIND)', () => {

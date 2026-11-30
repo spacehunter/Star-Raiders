@@ -523,25 +523,33 @@ export class ZylonSim {
   }
 
   /**
-   * The end of a mission (R: GAMEOVER puts the game in demo mode): only the explosion still
-   * moves and runs out its lifetime, carried along by our velocity like in a game loop.
+   * One loop in demo mode (R: GAMEOVER sets ISDEMOMODE, and GAMELOOP step 18 then skips steps
+   * 19–27). Steps 8–12 still run, so every object in the sector keeps flying on its last velocity
+   * and is drawn: the Zylon ships, their torpedo or the meteor, our photons and the explosion.
+   * Skipped: COLLISION (no kills, no score), MANEUVER (no steering, no new torpedoes, no new
+   * ships or meteors) and the hit check on our ship. FLUSHGAMELOOP still counts lifetimes down.
+   * The attract mode runs it over an empty sector; at a game over the sector is kept (§17.10).
    */
-  public explosionLoop(turn: Stick, velocity: number): void {
-    const e = this.explosion;
-    if (!e) return;
-    for (const f of e.fragments) {
-      rotateYaw(f, turn.x);
-      rotatePitch(f, turn.y);
-      f.z -= velocity;
-      f.x += f.vel.x;
-      f.y += f.vel.y;
-      f.z += f.vel.z;
-    }
-    if (--e.life <= 0) this.explosion = null;
+  public demoLoop(turn: Stick, velocity: number): void {
+    this.autoFirePending = false;
+    this.move({ turn, velocity });
+    this.updateShown('FRONT');
+    this.flush();
+  }
+
+  /**
+   * R: GAMEOVER — the game drops into demo mode with the sector as it is. Tracking and the
+   * locked-on salvo stop; the transfer vessel goes (docking is over, as on an abort).
+   */
+  public gameOver(): void {
+    this.attacker = null;
+    this.homing = false;
+    this.autoFirePending = false;
+    this.vessel.alive = false;
   }
 
   /** Steps 8–11: rotate with the stick, fly toward −z, add each object's own velocity. */
-  private move(inp: ZylonLoopInput): void {
+  private move(inp: Pick<ZylonLoopInput, 'turn' | 'velocity'>): void {
     const step = (p: Vec3Like, vel: Vec3Like, flies: boolean, player: boolean) => {
       rotateYaw(p, inp.turn.x);
       rotatePitch(p, inp.turn.y);

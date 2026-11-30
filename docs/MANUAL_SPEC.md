@@ -654,6 +654,11 @@ Values are from the disassembly. Line numbers are in `StarRaiders.source.asm.txt
   - destroyed: `STAR FLEET TO / ALL UNITS / STAR CRUISER 7 / DESTROYED / BY ZYLON FIRE / POSTHUMOUS
     RANK IS: ...`
 
+- Game over (GAMEOVER L7434) sets demo mode but does not clear the sector: the Zylon ships, their
+  torpedo or a meteor keep flying on their last velocity and are drawn (GAMELOOP steps 8–12), while
+  step 18 skips steps 19–27 (no keys, no photon hits, no MANEUVER, so no steering, no new torpedoes
+  or ships, no hit on us). Checked in atari800: the Zylon in view stays on through the flash.
+
 ### 17.11 Title and attract mode [R: INITCOLD, SETTITLE]
 - Power-up shows `NOVICE MISSION` then `STAR RAIDERS` / `COPYRIGHT ATARI 1979` over the live starfield
   in demo mode (ship cruising at speed 6, no panel). SELECT cycles `PILOT MISSION`, `WARRIOR MISSION`,

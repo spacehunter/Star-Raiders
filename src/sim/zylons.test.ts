@@ -8,6 +8,7 @@ import {
   EXPLOSION_FRAGMENTS,
   EXPLOSION_LIFE,
   MAX_ZYLON_SHIPS,
+  METEOR_LIFE,
   METEOR_SPEED,
   PHOTON_LIFE,
   PHOTON_REFIRE_LOOPS,
@@ -391,5 +392,82 @@ describe('Zylon flight', () => {
     s.followTimer.x = 0;
     sim.loop(input({ turn: { x: 1, y: 0 }, view: 'AFT', count256: 1, sectorZylons: 1 }));
     expect(s.velIndex.x).toBe(7);
+  });
+});
+
+// MANUAL_SPEC §17.7, §17.10 (R: GAMEOVER sets ISDEMOMODE; GAMELOOP step 18 skips steps 19–27).
+// Checked in atari800: the Zylon in view stays on screen through the flash and flies on.
+describe('after our ship is destroyed the sector flies on in demo mode', () => {
+  /** Two Zylons ahead, a torpedo about to hit us with the shields down. */
+  function deathScene(seed: number) {
+    const sim = new ZylonSim(createRng(seed));
+    sim.spawn('fighter', { x: -1500, y: 400, z: 5000 }, false);
+    sim.spawn('cruiser', { x: 1800, y: -300, z: 6000 }, false);
+    sim.ships[0].vel = { x: -4, y: 2, z: -16 };
+    sim.ships[1].vel = { x: 8, y: 0, z: -30 };
+    Object.assign(sim.pl2, { kind: 'torpedo', life: 40, x: 0, y: 0, z: 300, vel: { x: 0, y: 0, z: -80 } });
+    let i = 0;
+    while (!sim.loop(input({ count256: i & 0xff, sectorZylons: 2 })).some((e) => e.type === 'shipHit')) {
+      if (++i > 20) throw new Error('no hit');
+    }
+    return sim;
+  }
+
+  it('the Zylon ships stay alive and keep moving through the flash, the explosion and the lead', () => {
+    const sim = deathScene(1);
+    expect(sim.liveShips).toBe(2);
+    sim.gameOver();
+    // The 61-loop lead to the debrief and past the whole 128-loop explosion.
+    for (let loop = 0; loop < EXPLOSION_LIFE + 20; loop++) {
+      const before = sim.ships.map((s) => ({ x: s.x, y: s.y, z: s.z }));
+      sim.demoLoop({ x: 0, y: 0 }, 0);
+      sim.ships.forEach((s, slot) => {
+        expect(s.alive, `ship ${slot} loop ${loop}`).toBe(true);
+        expect(s.z, `ship ${slot} loop ${loop}`).toBe(before[slot].z + s.vel.z);
+        expect(s.x).toBe(before[slot].x + s.vel.x);
+      });
+    }
+    expect(sim.explosion).toBeNull(); // our explosion played out alongside them
+  });
+
+  it('they are carried along by our speed and the course, like every space object', () => {
+    const sim = deathScene(2);
+    sim.gameOver();
+    const z0 = sim.ships[0].z;
+    sim.demoLoop({ x: 0, y: 0 }, 12);
+    expect(sim.ships[0].z).toBe(z0 - 12 + sim.ships[0].vel.z);
+  });
+
+  it('no new torpedo, ship or meteor, and no kill: an overlapping photon passes through', () => {
+    const sim = deathScene(3);
+    sim.gameOver();
+    // Our photon right on Zylon 0 (in the loop() world this is a kill: see COLLISION above).
+    const s = sim.ships[0];
+    Object.assign(sim.photons[0], { life: PHOTON_LIFE - 3, x: s.x, y: s.y, z: s.z, vel: { ...s.vel } });
+    const explosion = sim.explosion;
+    for (let loop = 0; loop < 400; loop++) {
+      sim.demoLoop({ x: 0, y: 0 }, 0);
+      expect(sim.pl2.life, `loop ${loop}`).toBe(0); // the torpedo that hit us is gone; none follows
+      expect(sim.liveShips).toBe(2);
+      if (sim.explosion) expect(sim.explosion).toBe(explosion); // no new explosion
+    }
+
+    // The same scene in mission play: the Zylons do fire within those loops.
+    const live = deathScene(3);
+    expect(run(live, 400, { sectorZylons: 2 }).some((e) => e.type === 'zylonFired')).toBe(true);
+  });
+
+  it('a meteor or a torpedo already in flight keeps flying (and a torpedo still runs out its life)', () => {
+    const sim = new ZylonSim(createRng(4));
+    Object.assign(sim.pl2, { kind: 'torpedo', life: 30, x: 900, y: 0, z: 4000, vel: { x: 0, y: 0, z: 80 } });
+    sim.gameOver();
+    sim.demoLoop({ x: 0, y: 0 }, 0);
+    expect(sim.pl2).toMatchObject({ life: 29, z: 4080 });
+    const m = new ZylonSim(createRng(5));
+    Object.assign(m.pl2, { kind: 'meteor', life: METEOR_LIFE, x: 0, y: 0, z: 9000, vel: { x: 0, y: 0, z: -METEOR_SPEED } });
+    m.gameOver();
+    m.demoLoop({ x: 0, y: 0 }, 6);
+    expect(m.pl2.z).toBe(9000 - 6 - METEOR_SPEED);
+    expect(m.pl2.life).toBe(METEOR_LIFE);
   });
 });

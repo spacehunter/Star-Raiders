@@ -893,6 +893,46 @@ SEQUENCES['ship-destroyed'] = {
   probe: () => window.__sr.ending() ?? { phase: window.__sr.state.phase },
 };
 
+// §17.7, §17.10 (R: GAMEOVER → demo mode): our ship destroyed with two Zylons in view. They keep
+// flying on their last course through the flash and the explosion, with no fire and no kills.
+SEQUENCES['ship-destroyed-zylons'] = {
+  setup: (d) => {
+    window.__sr.start(d.difficulty, d.seed);
+    window.__sr.step(30);
+    const here = window.__sr.state;
+    if (window.__sr.galaxy().find((g) => g.x === here.sectorX && g.y === here.sectorY)?.starbase) {
+      const empty = window.__sr.galaxy().find((g) => !g.starbase && !g.zylons);
+      window.__sr.teleport(empty);
+    }
+    window.__sr.setShields(false);
+    window.__sr.setSpeed(3);
+    window.__sr.spawn('fighter', 7000, -1400, 500);
+    window.__sr.spawn('cruiser', 8000, 1700, -400);
+    window.__sr.step(20);
+    window.__sr.torpedo(64, 48, 3072);
+    for (let i = 0; i < 200; i++) {
+      const p = window.__sr.zylons().pl2;
+      if (p.life <= 0 || p.z < 80 * 13) break;
+      window.__sr.step(1);
+    }
+  },
+  frames: 160,
+  every: 1,
+  at: {},
+  probe: () => {
+    const z = window.__sr.zylons();
+    const s = window.__sr.state;
+    return {
+      phase: s.phase,
+      kills: s.enemiesDestroyed,
+      score: s.score,
+      ending: window.__sr.ending(),
+      ships: z.ships.map((sh) => (sh.alive ? [Math.round(sh.x), Math.round(sh.y), Math.round(sh.z)] : null)),
+      torpedo: z.pl2.life,
+    };
+  },
+};
+
 // §17.10 (R: DECENERGY L9883): zero energy — the ENERGY readout blanks, the panel stays, the
 // engines run down to 0; 61 loops later the debrief teletype starts.
 SEQUENCES['zero-energy'] = {

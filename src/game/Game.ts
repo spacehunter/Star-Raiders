@@ -780,7 +780,6 @@ export class Game {
     // our ship's or the last Zylon's explosion plays out, the engines stop on a failed mission,
     // and a destroyed ship hides the panel and flashes the screen. Bend 6: the words then print
     // on the debrief teletype instead of the title line, followed by the score, so they show once.
-    const explosion = this.zylons.explosion;
     const ending = new EndSequence(outcome);
     this.ending = ending;
     this.phase = 'ending';
@@ -788,19 +787,24 @@ export class Game {
     this.audio.setPaused(false);
     this.pauseOverlay.hide();
     const speedKey = this.gameState.targetEngineSpeed;
-    this.enterDemoFlight();
-    this.zylons.explosion = explosion;
+    // GAMEOVER keeps the sector: the Zylons, their torpedo or a meteor fly on (demoLoop).
+    this.enterDemoFlight(true);
+    this.zylons.gameOver();
     this.gameState.targetEngineSpeed = ending.style.stopEngines ? 0 : speedKey;
     this.hitFlash = ending.style.flashLoops;
     this.controlPanel.title.clear();
     this.controlPanel.setTitle(endSequencePhrase(outcome, []).slice(0, 1));
   }
 
-  /** The front view, an empty sector, no hyperwarp, no panel: the ship just cruises (§17.11). */
-  private enterDemoFlight(): void {
+  /**
+   * The front view, no hyperwarp, no panel: the ship just cruises (§17.11). The attract mode
+   * starts in an empty sector; a game over keeps the sector's objects flying (`keepSector`).
+   */
+  private enterDemoFlight(keepSector = false): void {
     this.switchView(ViewMode.FRONT);
     this.galacticChart.hide();
-    this.clearSectorContents();
+    if (keepSector) this.docking.reset();
+    else this.clearSectorContents();
     this.hyperwarp = new Hyperwarp();
     this.starfield.clearTrails();
     this.redAlertLife = 0;
@@ -870,7 +874,10 @@ export class Game {
     if (this.debrief) this.options.onEndSequence?.(this.debrief);
   }
 
-  /** The demo flight: no fleets, no energy, no Zylons; the stars stream by at speed 6. */
+  /**
+   * The demo flight: no fleets, no energy, no input. The attract mode's sector is empty and the
+   * stars stream by at speed 6; after a game over the sector's Zylons fly on (R: demo mode).
+   */
   private demoLoop = (): void => {
     const target = VELOCITY_TAB[this.gameState.targetEngineSpeed];
     this.shipVelocity = approachVelocity(this.shipVelocity, target);
@@ -879,10 +886,10 @@ export class Game {
     const holdCourse = this.phase === 'ending' || this.zylons.explosion !== null;
     const stick = this.debugStick ?? (holdCourse ? STICK_CENTERED : this.autopilot());
     this.stick = stick;
-    // "Only a starfield will be displayed" (§3): no Zylons, meteors or starbase; an explosion
-    // already under way plays out.
+    // Attract mode: "only a starfield will be displayed" (§3). After a game over the Zylons, their
+    // torpedo or a meteor and an explosion under way keep flying, with no kills and no fire.
     this.starfield.loop(stick, this.shipVelocity, this.starView(), this.clock.loops & 7);
-    this.zylons.explosionLoop(stick, this.shipVelocity);
+    this.zylons.demoLoop(stick, this.shipVelocity);
     if (this.hitFlash > 0) this.hitFlash--;
     this.controlPanel.title.loop();
     if (this.phase === 'ending' && this.ending?.loop()) this.finishEndSequence();
