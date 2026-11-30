@@ -1,0 +1,36 @@
+ Test Files  34 passed (34)
+      Tests  492 passed (492)
+
+--- after-death sequence probes (frame, phase, K, score, ship positions)
+0 mission K 0 score 0 [[-1280, 444, 3954], [1612, -216, 4706]] torpedo 35
+7 mission K 0 score 0 [[-1168, 388, 3492], [1532, -62, 4244]] torpedo 28
+8 mission K 0 score 0 [[-1152, 380, 3426], [1516, -32, 4178]] torpedo 27
+9 ending K 0 score 0 [[-1122, 364, 3360], [1500, -2, 4112]] torpedo 0
+10 ending K 0 score 0 [[-1122, 364, 3360], [1500, -2, 4112]] torpedo 0
+11 ending K 0 score 0 [[-1122, 364, 3360], [1500, -2, 4112]] torpedo 0
+12 ending K 0 score 0 [[-1092, 348, 3295], [1484, 28, 4047]] torpedo 0
+20 ending K 0 score 0 [[-972, 284, 3044], [1420, 148, 3796]] torpedo 0
+30 ending K 0 score 0 [[-822, 204, 2734], [1340, 298, 3486]] torpedo 0
+40 ending K 0 score 0 [[-702, 140, 2486], [1276, 418, 3238]] torpedo 0
+50 ending K 0 score 0 [[-522, 44, 2114], [1180, 598, 2866]] torpedo 0
+60 ending K 0 score 0 [[-342, -52, 1742], [1084, 778, 2494]] torpedo 0
+70 ending K 0 score 0 [[-162, -148, 1370], [988, 958, 2122]] torpedo 0
+80 ending K 0 score 0 [[-12, -228, 1060], [908, 1108, 1812]] torpedo 0
+90 ending K 0 score 0 [[168, -324, 688], [812, 1288, 1440]] torpedo 0
+100 ending K 0 score 0 [[348, -420, 316], [716, 1468, 1068]] torpedo 0
+110 ending K 0 score 0 [[528, -516, -56], [620, 1648, 696]] torpedo 0
+120 over K 0 score 0 [[708, -612, -428], [524, 1828, 324]] torpedo 0
+130 over K 0 score 0 [[888, -708, -800], [428, 2008, -48]] torpedo 0
+140 over K 0 score 0 [[1068, -804, -1172], [332, 2188, -420]] torpedo 0
+150 over K 0 score 0 [[1248, -900, -1544], [236, 2368, -792]] torpedo 0
+
+09c-attract-again    11bee75687289947  [attract] "NOVICE MISSION" E:0 STAR DATE:04.10 score:-37 zeroEnergy -> GARBAGE SCOW CAPTAIN CLASS 4
+09d-idle-to-attract  f0df3085b49d9f4c  [attract] "NOVICE MISSION" E:9997 STAR DATE:00.00 score:0
+Wrote 63 shots to /Users/moog/harness-work/.tmp/task_mu44mjf7xu/seed1979
+
+build: OK
+ ✓ src/sim/zylons.test.ts > after our ship is destroyed the sector flies on in demo mode > the Zylon ships stay alive and keep moving through the flash, the explosion and the lead 7ms
+ ✓ src/sim/zylons.test.ts > after our ship is destroyed the sector flies on in demo mode > they are carried along by our speed and the course, like every space object 0ms
+ ✓ src/sim/zylons.test.ts > after our ship is destroyed the sector flies on in demo mode > no new torpedo, ship or meteor, and no kill: an overlapping photon passes through 7ms
+ ✓ src/sim/zylons.test.ts > after our ship is destroyed the sector flies on in demo mode > a meteor or a torpedo already in flight keeps flying (and a torpedo still runs out its life) 1ms
+      Tests  4 passed | 29 skipped (33)
