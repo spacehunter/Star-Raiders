@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { circleBox, overlaps, STICK_DEADZONE, stickFromOffset, TOUCH_KEYS, touchLayout, type Box, type TouchLayout } from './touchLayout';
+import { circleBox, fullscreenButtonBox, layoutBoxes, overlaps, STICK_DEADZONE, stickFromOffset, TOUCH_KEYS, touchLayout, type Box, type TouchLayout } from './touchLayout';
 import { FRAME_W, frameHeight } from '../render/Renderer';
 import { moveInShipFrame } from '../sim/motion';
 import { projectPoint } from '../render/projection';
@@ -117,4 +117,19 @@ describe('virtual stick mapping (bend 1, MANUAL_SPEC §4)', () => {
     };
     expect(Math.sign(rowAfter('FRONT'))).toBe(-Math.sign(rowAfter('AFT')));
   });
+});
+
+// The small full-screen button during play: in a free corner, never on the frame or a control.
+describe('full-screen button during play', () => {
+  for (const [name, w, h, dpr] of VIEWPORTS) {
+    it(`${name}: inside the screen, clear of the frame and the controls`, () => {
+      const l = touchLayout(w, h, dpr);
+      const b = fullscreenButtonBox(l, w, h);
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.w).toBeLessThanOrEqual(w);
+      expect(b.y + b.h).toBeLessThanOrEqual(h);
+      for (const c of layoutBoxes(l)) expect(overlaps(b, c), JSON.stringify(c)).toBe(false);
+    });
+  }
 });

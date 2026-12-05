@@ -284,3 +284,32 @@ canvas {
 .novice-hint[hidden] {
   display: none;
 }
+
+/*
+ * The full-screen button (src/ui/FullscreenButton.ts): a pixel glyph on the black band or in a
+ * free corner, no box, above the touch controls. The whole box is the touch target.
+ */
+.pixel-btn.fs-btn,
+.pixel-btn.fs-btn:hover,
+.pixel-btn.fs-btn:active {
+  position: absolute;
+  z-index: 1250;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+.fs-btn[hidden] {
+  display: none;
+}
+
+.fs-btn:active .pixel-text {
+  filter: brightness(1.6);
+}
+
+@media (hover: hover) {
+  .fs-btn:hover .pixel-text {
+    filter: brightness(1.6);
+  }
+}

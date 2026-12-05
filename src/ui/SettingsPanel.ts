@@ -6,6 +6,7 @@
 import { clampVolume, getSettings, updateSettings, type Settings } from '../core/settings';
 import { ROM_RGB } from '../render/palette';
 import { pixelButton, textCanvas } from './pixelText';
+import { fullscreenOffered, isFullscreen, toggleFullscreen } from './fullscreen';
 
 export interface SettingRow {
   /** Stable id (class name and tests). */
@@ -67,6 +68,16 @@ export function settingsPanel(onChange: () => void): HTMLDivElement {
     updateSettings(patch(getSettings()));
     onChange();
   };
+  // Full screen first: not a stored setting but the page's state, so it flips at once and the
+  // pause menu redraws when the browser reports the change (or the player leaves it another way).
+  if (fullscreenOffered()) {
+    const name = textCanvas([[['FULL SCREEN', ROM_RGB.$AF]]]);
+    name.classList.add('settings-label');
+    const cell = document.createElement('div');
+    cell.className = 'settings-value settings-fullscreen';
+    cell.append(pixelButton(onOff(isFullscreen()), ROM_RGB.$B8, () => void toggleFullscreen(), 'option-btn'));
+    grid.append(name, cell);
+  }
   for (const row of SETTING_ROWS) {
     const name = textCanvas([[[row.label, ROM_RGB.$AF]]]);
     name.classList.add('settings-label');
