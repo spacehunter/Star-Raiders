@@ -9,6 +9,7 @@ import { ROM_RGB } from '../render/palette';
 import { pixelButton, textCanvas, type PixelLine } from './pixelText';
 import { settingsPanel } from './SettingsPanel';
 import { onViewportChange } from './viewport';
+import { onFullscreenChange } from './fullscreen';
 
 export interface PauseActions {
   resume(): void;
@@ -58,6 +59,7 @@ export class PauseOverlay {
   private readonly actions: PauseActions;
   private page: 'keys' | 'settings' = 'keys';
   private readonly unsubscribe: () => void;
+  private readonly unsubscribeFullscreen: () => void;
 
   constructor(container: HTMLElement, actions: PauseActions) {
     this.actions = actions;
@@ -66,6 +68,10 @@ export class PauseOverlay {
     this.root.hidden = true;
     container.appendChild(this.root);
     this.unsubscribe = onViewportChange(this.refit);
+    // The FULL SCREEN row shows the page's state: redraw it when that changes.
+    this.unsubscribeFullscreen = onFullscreenChange(() => {
+      if (this.visible && this.page === 'settings') this.show('settings');
+    });
   }
 
   private refit = (): void => {
@@ -116,6 +122,7 @@ export class PauseOverlay {
 
   dispose(): void {
     this.unsubscribe();
+    this.unsubscribeFullscreen();
     this.root.remove();
   }
 }

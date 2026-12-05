@@ -279,3 +279,34 @@ export function stickVector(dx: number, dy: number, radius: number): { x: number
   const clean = (v: number) => (Math.abs(v) < 1e-9 ? 0 : Math.max(-1, Math.min(1, v)));
   return { x: clean(ux * k), y: clean(uy * k) };
 }
+
+/** Side of the small full-screen button shown during play on touch screens (CSS pixels). */
+export const FULLSCREEN_BTN = 36;
+
+/** Every box the touch layout uses: the frame and each control. */
+export function layoutBoxes(l: TouchLayout): Box[] {
+  const out: Box[] = [l.frame, circleBox(l.stick), circleBox(l.fire), ...l.keys];
+  if (l.speed.kind === 'strip') out.push(...l.speed.digits);
+  else out.push(l.speed.minus, l.speed.digit, l.speed.plus);
+  return out;
+}
+
+/**
+ * Where the small full-screen button goes during play: a free corner that covers neither the
+ * frame nor a control. The top-left corner first (in the side layout that is the empty top of
+ * the left column), then top-right, then the gap between the stick and FIRE at the bottom.
+ */
+export function fullscreenButtonBox(l: TouchLayout, W: number, H: number): Box {
+  const s = FULLSCREEN_BTN;
+  const p = PAD;
+  const midX = (l.stick.cx + l.stick.r + l.fire.cx - l.fire.r) / 2;
+  const candidates: Box[] = [
+    { x: p, y: p, w: s, h: s },
+    { x: W - p - s, y: p, w: s, h: s },
+    { x: midX - s / 2, y: H - p - s, w: s, h: s },
+    { x: p, y: H - p - s - 2 * l.stick.r - GAP, w: s, h: s },
+  ];
+  const boxes = layoutBoxes(l);
+  const inside = (b: Box) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H;
+  return candidates.find((c) => inside(c) && !boxes.some((b) => overlaps(c, b))) ?? candidates[1];
+}

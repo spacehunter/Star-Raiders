@@ -21,7 +21,11 @@ import { debriefTeletypeLines } from './ui/debriefTeletype';
 import { audioKeyFor, audioKeyPatch } from './audio/keys';
 import { getSettings, updateSettings } from './core/settings';
 import { keyCodeOf } from './input/Input';
-import { TouchControls } from './ui/TouchControls';
+import { TouchControls, touchControlsEnabled } from './ui/TouchControls';
+import { FullscreenButton, type FullscreenPlacement } from './ui/FullscreenButton';
+import { enterFullscreen, shouldAutoFullscreen } from './ui/fullscreen';
+import { attractConsoleRect } from './ui/layout';
+import { FULLSCREEN_BTN, fullscreenButtonBox } from './ui/touchLayout';
 import { registerServiceWorker } from './pwa';
 
 class StarRaiders {
@@ -31,6 +35,7 @@ class StarRaiders {
   private mode: SessionMode = 'attract';
   private readonly attract: AttractOverlay;
   readonly touch: TouchControls;
+  readonly fullscreen: FullscreenButton;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -42,6 +47,7 @@ class StarRaiders {
       speed: () => this.game.engineKey,
     });
     this.attract = new AttractOverlay(container, { select: () => this.select(), start: () => this.start() });
+    this.fullscreen = new FullscreenButton(container, this.fullscreenPlacement);
     window.addEventListener('keydown', this.onKeyDown);
     // Bend 6: a tap or click anywhere on the screen works the debrief teletype (and skips the end sequence).
     container.addEventListener('pointerdown', this.onPointerDown);
@@ -78,8 +84,12 @@ class StarRaiders {
     this.showAttract();
   }
 
-  /** START (§3). With ?seed=<n> every mission replays from that seed. */
+  /**
+   * START (§3). With ?seed=<n> every mission replays from that seed. On a touch screen in a
+   * browser tab it also goes full screen (START is a tap, the user gesture the browser needs).
+   */
   start(level: MissionLevel = this.level): void {
+    if (shouldAutoFullscreen(touchControlsEnabled())) void enterFullscreen();
     this.level = level;
     const seed = seedFromUrl();
     if (seed !== null) setSeed(seed);
@@ -96,11 +106,38 @@ class StarRaiders {
       mode: 'mission',
       onEndSequence: (d) => this.showDebrief(d),
       onIdle: () => this.backToAttract(),
-      onUpdate: () => this.touch.sync(),
+      onUpdate: () => this.sync(),
     });
     this.game.start();
-    this.touch.sync();
+    this.sync();
   }
+
+  /** The touch controls and the full-screen button follow the mode (every update in a mission). */
+  private sync(): void {
+    this.touch.sync();
+    this.fullscreen.sync();
+  }
+
+  /**
+   * The full-screen button: on the title at the right end of the panel band; during play on touch
+   * screens in a free corner beside the controls; elsewhere the pause menu's settings have it.
+   */
+  private fullscreenPlacement = (): FullscreenPlacement => {
+    const W = this.container.clientWidth;
+    const H = this.container.clientHeight;
+    if (this.mode === 'attract') {
+      const r = attractConsoleRect(W, H, window.devicePixelRatio || 1);
+      // Drawn like the title-line letters beside it: each glyph pixel k wide and k/2 tall.
+      const w = Math.max(44, 12 * r.k);
+      const h = Math.max(44, Math.min(r.h, 8 * r.k));
+      return { box: { x: r.x + r.w - w, y: r.y + (r.h - h) / 2, w, h }, glyph: { w: 8 * r.k, h: 4 * r.k } };
+    }
+    const l = this.touch.current;
+    if (this.mode === 'mission' && l && this.touch.visible) {
+      return { box: fullscreenButtonBox(l, W, H), glyph: { w: Math.round(FULLSCREEN_BTN * 0.6), h: Math.round(FULLSCREEN_BTN * 0.6) } };
+    }
+    return null;
+  };
 
   /** Enter / Space / Esc: skip the end sequence, or work the debrief teletype as START. */
   continue(): void {
@@ -133,7 +170,7 @@ class StarRaiders {
 
   private showDebrief(d: Debrief): void {
     this.mode = 'debrief';
-    this.touch.sync();
+    this.sync();
     const r = d.rating;
     const history = addRankRecord({
       at: new Date().toISOString(),
@@ -148,13 +185,14 @@ class StarRaiders {
 
   private backToAttract(): void {
     this.mode = 'attract';
-    this.touch.sync();
+    this.sync();
     this.game.showAttract(this.level);
     this.showAttract();
   }
 
   private showAttract(): void {
     this.attract.show();
+    this.fullscreen.sync();
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
