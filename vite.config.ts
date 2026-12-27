@@ -1,50 +1,49 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Every file under a folder, as paths relative to it with forward slashes. */
-function filesUnder(dir: string): string[] {
-  const out: string[] = [];
-  const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else out.push(relative(dir, p).split('\\').join('/'));
-    }
-  };
-  walk(dir);
-  return out;
-}
+// The LAN preview and installed device shortcuts still boot the game at the root.
+const hosted = process.env.VERCEL === '1';
 
-/**
- * Phase 13 offline play: emit sw.js with the build's file list as its precache, versioned by a
- * hash of those files, so a new build replaces the old cache.
- */
-function serviceWorker(): Plugin {
+function site(): Plugin {
   return {
-    name: 'star-raiders-sw',
+    name: 'star-raiders-site',
     apply: 'build',
-    generateBundle(_options, bundle) {
-      const files = new Set<string>(['./']);
-      for (const name of Object.keys(bundle)) if (!name.endsWith('.map')) files.add(`./${name}`);
-      for (const name of filesUnder('public')) files.add(`./${name}`);
-      const hash = createHash('sha256');
-      for (const [name, item] of Object.entries(bundle)) {
-        hash.update(name);
-        hash.update(item.type === 'chunk' ? item.code : typeof item.source === 'string' ? item.source : Buffer.from(item.source));
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('Expected a build directory');
+      const root = join(dir, 'index.html');
+      if (hosted) {
+        mkdirSync(join(dir, 'play'), { recursive: true });
+        renameSync(root, join(dir, 'play/index.html'));
+        writeFileSync(root, readFileSync('story/index.html', 'utf8')
+          .replace('/* STYLE */', () => readFileSync('story/style.css', 'utf8')));
+        const manifest = join(dir, 'manifest.webmanifest');
+        // Keep the existing manifest URL, id and scope across upgrades.
+        const data = JSON.parse(readFileSync(manifest, 'utf8'));
+        writeFileSync(manifest, JSON.stringify({ ...data, start_url: './play/' }));
       }
-      for (const name of filesUnder('public')) hash.update(readFileSync(join('public', name)));
-      const list = [...files].sort();
-      const source = readFileSync('src/sw.template.js', 'utf8')
+
+      // Hash the final HTML too. Only the two documents and game dependencies
+      // belong to the offline install. Story illustrations are network-only.
+      const template = readFileSync('src/sw.template.js', 'utf8');
+      const hash = createHash('sha256').update(template);
+      const routes = hosted ? ['./', './play/'] : ['./'];
+      const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile() && entry.name !== 'sw.js')
+        .map(entry => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+        .sort();
+      for (const name of files) hash.update(name).update(readFileSync(join(dir, name)));
+      const precache = routes.concat(files.filter(name => !name.endsWith('.html')).map(name => './' + name));
+      writeFileSync(join(dir, 'sw.js'), template
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
-        .replace('__PRECACHE__', JSON.stringify(list, null, 2));
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+        .replace('__PRECACHE__', JSON.stringify(precache, null, 2)));
+      if (hosted) cpSync('story/media', join(dir, 'story'), { recursive: true });
     },
   };
 }
 
 export default defineConfig({
-  base: './',
-  plugins: [serviceWorker()],
+  base: hosted ? '/' : './',
+  plugins: [site()],
 });

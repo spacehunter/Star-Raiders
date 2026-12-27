@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b10">
+  <meta name="description" content="Inside the Star Raiders fan remake. How six manual photos, a ROM listing and AI-assisted debugging put a 1979 space combat game back in flight.">
+  <title>Rebuilding Star Raiders · Inside the remake</title>
+  <style>/* STYLE */</style>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(console.warn);
+    }
+    // Existing home-screen installs may still launch at the old start URL.
+    if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) {
+      location.replace('/play/' + location.search);
+    }
+  </script>
+</head>
+<body id="top">
+<a class="skip" href="#story">Skip to article</a>
+<header>
+  <a href="#top"><img width="564" height="18" src="/story/title.png" alt="Star Raiders"></a>
+  <nav aria-label="Article"><a href="#story">The build</a><a href="#lab">Flight tests</a><a href="#touch">Touch</a></nav>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <div class="tag">1979 &nbsp;/&nbsp; Inside the remake</div>
+      <h1>Rebuilding<br><em>Star Raiders</em></h1>
+      <p>How do you lose 25 scanlines of cockpit and get closer to the original? Start with a photograph. Then find out where the television lied.</p>
+      <a class="play" href="/play/">Play Star Raiders</a>
+    </div>
+    <figure class="scope">
+      <img width="440" height="260" src="/story/orbit.png" alt="Orange starbase centred in green crosshairs">
+      <figcaption>Front view &nbsp; / &nbsp; Orbit established</figcaption>
+    </figure>
+  </div>
+  <article id="story">
+    <section>
+      <div class="tag">01 &nbsp; / &nbsp; The evidence</div>
+      <h2>The blue band below the stars</h2>
+      <p>In the 1979 Atari game Star Raiders, you hunt Zylons and defend starbases. You spend a lot of that flight glancing down to see how much energy you have left. Getting that little strip of instruments right took two tries.</p>
+      <p>Joe supplied six photos of the Atari manual. In one picture, the instrument panel looked deep enough to hold two chunky rows of numbers. The first pass at the new panel copied those proportions. The characters came straight from the cartridge’s own alphabet. Somehow they still looked too tall.</p>
+      <p>The clue was in the blue itself. On the TV, that background colour spilled past the last line of the panel into the margin called overscan. Measuring the colour meant measuring part of the television picture as well.</p>
+      <figure class="pair">
+        <div><b>Before / 46 scanlines</b><img src="/story/pre.png" width="960" height="170" alt="Two tall rows of instruments filling a thick blue strip"></div>
+        <div><b>After / 21 scanlines</b><img src="/story/current.png" width="960" height="170" alt="The same instrument letters and digits at half height"></div>
+        <figcaption>Same horizontal scale, same seed. Compare the height of the E for energy in these crops from the two builds.</figcaption>
+      </figure>
+      <p>The Atari’s display list tells the video hardware how to draw each strip of the screen. Count down from the stars. One blank line, eight for the first row, three between rows, eight for the second, one at the bottom. That makes 21. An emulator still gave the team a visual check. The remake kept the glyphs and changed how much vertical space each pixel occupied.</p>
+    </section>
+    <section>
+      <div class="tag">02 &nbsp; / &nbsp; Engineering</div>
+      <h2>Giving AI a rulebook</h2>
+      <p>The earlier remake already had a 16 by 8 Galactic Chart and the right letters on the keyboard. A pilot could also dock with a base off screen, then sit still and get serviced again about every five seconds. In some fights the kill count could stop advancing, making victory impossible.</p>
+      <p>AI coding agents helped turn the photos into a working specification. The manual described what a pilot should do. Lorenz Wiest’s annotated listing of the cartridge code supplied details a pilot would never need to know, like the precise rectangle in which a starbase counts as centred. The specification kept the two sources distinct so a programmer could follow a rule back to its origin.</p>
+      <p>The agents audited the existing code area by area. All 14 areas fell short. The resulting plan divided the rebuild into phases, each with its own pull request. Each assignment gave the coding agent a small part of the game to implement. The standing instructions were to cite the relevant section, write tests beside the code and capture the result. If the existing game disagreed with the specification, the specification won.</p>
+      <h3>How the pieces went together</h3>
+      <dl>
+        <dt>Phases 0–2</dt><dd>Make a flight repeatable. Add seeded randomness, tests and a way to step the simulation. Encode the speed, energy and rating tables, then build the galaxy, moving fleets and chart.</dd>
+        <dt>Phases 3–4</dt><dd>Retire the Three.js scene. Keep coordinates in three dimensions relative to the ship and project them onto a 2D canvas. Draw the stars, panel and messages at pixel scale.</dd>
+        <dt>Phases 5–7</dt><dd>Put Zylons, photons, shields and meteors into that space. Give the attack computer a target to track and the damage system real equipment to break.</dd>
+        <dt>Phases 8–10</dt><dd>Connect the chart to hyperwarp, the long-range scan and finally the approach to a starbase.</dd>
+        <dt>Phases 11–13</dt><dd>Join the flying title demo, mission and debrief. Build the sound synthesizer, then add touch controls, hints, settings and offline play.</dd>
+      </dl>
+      <figure>
+        <img src="/story/chart.png" width="1280" height="750" alt="Galactic Chart with a starbase surrounded warning and a grid of fleets and bases">
+        <figcaption>The strategic game keeps its own clock. In this test flight, fleets have surrounded a starbase, triggering the warning above the chart.</figcaption>
+      </figure>
+      <h3>What happens between frames</h3>
+      <p>Vite packages the TypeScript game for the browser. Its simulation runs at 60 steps a second. On each step, equipment draws energy in fractions of a unit. The original drain figures work out to the manual’s per-second rates at 64 steps a second, so the remake scales them by 64/60. Otherwise even a perfectly drawn energy counter would run slow.</p>
+      <p>Take the agent’s docking assignment. The manual describes the approach. The code needs a yes or no on every step. Is the ship stopped? Is the base ahead, closer than 512 km and aligned in the projected view? Establish orbit and a transfer vessel can come out to meet you. Break alignment during the transfer and docking aborts. Finish it and the game stays in the completed state until you move out of position. That last state closes the free-refill loophole.</p>
+      <p>To test the boundary, the agent wrote variations on the same approach. Stop too far out. Stop off centre. Fly straight through at speed two. Each must fail to dock. Two more tests check what the pilot can do while docking. Bringing up the Galactic Chart is allowed. Moving the stick sends the vessel back.</p>
+    </section>
+    <section id="lab">
+      <div class="tag">03 &nbsp; / &nbsp; Flight tests</div>
+      <h2>Fly the same mistake twice</h2>
+      <p>How do you check a fix when the next galaxy is random? The capture script freezes the browser clock, starts with seed <strong>1979</strong> and uses a debug interface to place ships and advance an exact number of steps. Each picture gets a hash so two runs can be compared byte for byte.</p>
+      <p>The first suite had seven tests and eight standard pictures. The current build has 511 tests and 63 pictures. Joe’s play sessions kept supplying cases that the original suite had never thought to stage.</p>
+      <h3>A miss you could measure in one line</h3>
+      <p>Joe spotted a mismatch between the hyperwarp crosshairs and the computer display. An emulator comparison cleared the little computer box. The bug was in the way the game doubled vertical offsets above centre. It placed the marker one scanline too high. Worse, the arrival calculation used the same bad row.</p>
+      <p>Correcting the starting row from 118 to 119 centred the marker. The decisive test lets go of the stick and checks that the ship lands on the exact chart point the pilot picked. A screenshot alone could have missed half the bug.</p>
+      <h3>Right pitch, wrong warning</h3>
+      <p>Web Audio synthesizes the tones and noise of the Atari’s POKEY sound chip. The damage report hit the right notes, yet each tone lasted just six ticks with two ticks of silence. An emulator trace showed 33 ticks per tone, with no gap. The fix also lowered the volume setting from 10 to 8.</p>
+      <p>The agents rendered the effects offline and compared them with emulator recordings. Tests now count every run of sound and silence. That distinction matters when the starbase message also holds a note for 33 ticks but leaves nine quiet ticks after it.</p>
+      <h3>Who turned off the enemy?</h3>
+      <p>When Joe’s ship blew up, every Zylon in sight vanished. The transition into the demo had emptied the sector, then carefully put the explosion back. To see what the cartridge did, a tester set up an emulator run with enemies in the starting sector and a guaranteed torpedo hit. A Zylon sailed right through the flash.</p>
+      <figure>
+        <div class="labels"><b>Before / cleared</b><b>After / flying</b></div>
+        <video controls muted playsinline preload="metadata" width="1130" height="350" poster="/story/flight.png" src="/story/flight.mp4" aria-label="Silent comparison of the same fatal hit. Only the right side keeps the enemies moving."></video>
+        <figcaption>Watch the ships on either side of the blast. The corrected flight continues at the last velocity. Silent clip with a brief flash. Playback starts on request.</figcaption>
+      </figure>
+      <p>The fix separates moving an object from deciding what it does next. Ships and projectiles already in flight coast on. The enemies stop choosing manoeuvres and firing. One test puts a photon directly on top of a Zylon after the hit. It must pass through without scoring a kill.</p>
+    </section>
+    <section id="touch">
+      <div class="tag">04 &nbsp; / &nbsp; The pilot</div>
+      <h2>Where Joe overruled the cartridge</h2>
+      <p>The chart cursor used to hop whole sectors. Once it moved smoothly at the original rate, Joe found it too slow. He asked for double speed. The new rate went into the specification as an intentional departure, and into the tests as the behaviour to protect.</p>
+      <figure>
+        <img width="1280" height="800" src="/story/touch.png" alt="Red alert with virtual stick to the left and FIRE to the right of the cockpit">
+        <figcaption>The virtual stick and buttons flank the playfield on a wide screen. Touch commands feed the same game actions as the keyboard.</figcaption>
+      </figure>
+      <p>The cockpit is canvas. The buttons are HTML and CSS. Turn a real iPad sideways and the cockpit used to follow the screen while SELECT and START dropped out of reach. The browser had reported a size halfway through the turn. Watching the container itself and measuring again as rotation settles brought the buttons back.</p>
+      <p>Joe also reported that missing FIRE could enlarge the whole view. The iPad test reproduced that with a pinch. Double taps alone didn’t leave it zoomed in. The game now suppresses page zoom across the play surface, including the gaps between controls.</p>
+      <p>On the Pixel Fold, a regular browser tab still had its bars. START now requests fullscreen on touch in a tab, and a separate button lets the pilot change it again. Tests on the actual inner and outer screens included leaving fullscreen and getting back in.</p>
+      <p>Try an approach with the chart cursor at its new speed. Then watch that thin blue strip when the transfer vessel reaches you. The energy reading should fill up once.</p>
+      <a class="play" href="/play/">Play Star Raiders</a>
+    </section>
+  </article>
+</main>
+<footer>Unofficial fan remake. Unaffiliated with Atari. <a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

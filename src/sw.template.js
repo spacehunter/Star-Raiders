@@ -1,6 +1,6 @@
 /*
  * Star Raiders service worker (OVERHAUL_PLAN Phase 13: offline play). Built by vite.config.ts,
- * which fills in PRECACHE (every file of the build) and VERSION. The whole game is cached on
+ * which fills in PRECACHE (game and page shells) and VERSION. The whole game is cached on
  * install; pages come from the network when it is there and from the cache when it is not;
  * the hashed assets always from the cache.
  */
@@ -28,31 +28,21 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/story/')) return;
   if (req.mode === 'navigate') {
-    // Fresh page when online (so updates arrive), the cached one offline. ?seed= etc. ignored.
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          if (res.ok) caches.open(CACHE).then((c) => c.put('./', copy));
-          return res;
-        })
-        .catch(() => caches.match('./').then((res) => res || caches.match(req, { ignoreSearch: true })))
-    );
+    // The installed shells stay paired with their hashed scripts until activation.
+    // A visit to /play/ must never overwrite the article (or vice versa).
+    url.search = '';
+    url.pathname = url.pathname.replace(/\/index\.html$/, '/').replace(/\/play$/, '/play/');
+    event.respondWith(fetch(req).catch(async () => {
+      const cache = await caches.open(CACHE);
+      return (await cache.match(url.href)) || Response.error();
+    }));
     return;
   }
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-    )
-  );
+  event.respondWith(caches.open(CACHE).then(async cache =>
+    (await cache.match(req, { ignoreSearch: true })) || fetch(req)
+  ));
 });
