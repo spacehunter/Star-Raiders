@@ -1,0 +1,177 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Star Raiders page review</title><style>body{font:16px/1.5 system-ui;max-width:1000px;margin:auto;padding:24px;background:#0e131b;color:#eef5ff}table{border-collapse:collapse}td,th{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-top:1px solid #27313c}td:first-child{white-space:nowrap}.f{color:#ff9840}.k{color:#63edc2}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#05080c;padding:14px;font-size:13px}</style>
+<h1>Star Raiders page review</h1><p>Reviewed against main at bb82a45. The live page was byte-identical to a local hosted build of it. Nothing deployed.</p><table><tr><th>Result<th>Finding<th>Source</tr><tr><td class=f>Fixed</td><td>Full-screen (F11) readers on a desktop were sent to the game and could not read the article</td><td>Reproduced on the live page in Chromium 158; story/index.html redirect rule</td></tr><tr><td class=f>Fixed</td><td>“The right letters on the keyboard” in the earlier remake: C and P did not exist, T and M did other jobs</td><td>OVERHAUL_PLAN areas 1, 5 and 13; Game.ts at 3d0a692</td></tr><tr><td class=f>Fixed</td><td>Clip called “a brief flash”: it changed full-screen colour on about 17 frames in a row at 20 a second. Now dimmed below the flash threshold and described</td><td>Frame samples of flight.mp4; #22, #28; WCAG 2.3.1</td></tr><tr><td class=f>Fixed</td><td>Logo, panel comparison and touch picture lost pixel rows when scaled down; the logo was 5 px tall on phones</td><td>Live page at 390 and 1440 px</td></tr><tr><td class=f>Fixed</td><td>Chart picture was trimmed tight against its top and bottom lettering. Now the full capture</td><td>Capture 04a, seed 1979</td></tr><tr><td class=f>Fixed</td><td>Tab icon missing (/favicon.ico answered 404)</td><td>Live page</td></tr><tr><td class=f>Fixed</td><td>“Right pitch, wrong warning”: the pitch and the warning were right, the length was wrong</td><td>#24, MANUAL_SPEC 17.12</td></tr><tr><td class=f>Fixed</td><td>Kill-count bug described as “in some fights”: it happened when Zylon groups moved in or out of the pilot’s sector</td><td>OVERHAUL_PLAN area 3</td></tr><tr><td class=f>Fixed</td><td>“Fleets” around the starbase: the picture shows patrols, a task force and a fleet, in a staged flight</td><td>MANUAL_SPEC 8; capture script</td></tr><tr><td class=f>Fixed</td><td>“Scanlines of cockpit”: the 25 lines are control panel, and the original has no cockpit frame</td><td>#19, MANUAL_SPEC 18.1</td></tr><tr><td class=f>Fixed</td><td>Small targets and 11 px labels: menu links are now 39 px tall, smallest text 12 px</td><td>Measured at 7 sizes</td></tr><tr><td class=f>Added</td><td>Doug Neubauer and the 8 KB cartridge; link to Lorenz Wiest’s listing; who Joe is and who did what; 14 phases; what a seed and a tick are; that the fixes came after the last phase</td><td>MANUAL_SPEC sources; github.com/lwiest/StarRaiders; Wikipedia, Star Raiders; merge dates of #3 to #29</td></tr><tr><td class=k>Correct, kept</td><td>46 and 21 scanlines (1+8+3+8+1), 14 areas, 16 by 8 chart, redocking about every five seconds, 60 steps, 64/60, 512 km, docking tests</td><td>#7, #19, MANUAL_SPEC 17.1, 17.2, 17.9, docking.test.ts, energy.ts</td></tr><tr><td class=k>Correct, kept</td><td>7 tests and 8 pictures then; 511 tests and 63 pictures now (both re-run)</td><td>#3, npm test, npm run capture</td></tr><tr><td class=k>Correct, kept</td><td>Row 118 to 119, 6/2 to 33/0 ticks, volume 10 to 8, 33/9 starbase message, double-speed cursor, iPad and Fold fixes</td><td>#21, #24 to #29 and their tests</td></tr></table>
+<h2>Checks</h2><p>Ordinary and hosted builds pass. Unit tests:</p><pre> Test Files  36 passed (36)
+      Tests  511 passed (511)
+</pre>
+<p>Both Play links, reload, mission input, Back, layout, images and clip at seven screen setups (five Chromium, two WebKit). sw is the page width measured, small the link heights, minFont the smallest text:</p><pre>[&quot;desktop&quot;,{&quot;sw&quot;:1440,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,1.94,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+[&quot;tablet&quot;,{&quot;sw&quot;:820,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,1.98,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+[&quot;fold-outer&quot;,{&quot;sw&quot;:344,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,2.08,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+[&quot;webkit-ipad&quot;,{&quot;sw&quot;:810,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,2.01,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+[&quot;phone&quot;,{&quot;sw&quot;:390,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,1.99,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+[&quot;webkit-iphone&quot;,{&quot;sw&quot;:390,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,1.99,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+[&quot;tablet-land&quot;,{&quot;sw&quot;:1180,&quot;broken&quot;:0,&quot;small&quot;:[39,39,39,55,55,35],&quot;minFont&quot;:12},&quot;video&quot;,true,true,2.8,&quot;played to&quot;,1.98,&quot;play link 1 ok, back ok&quot;,&quot;play link 2 ok, back ok&quot;,&quot;errors:[]&quot;]
+</pre>
+<p>Site check, upgrading a cached copy of the old game-at-root release (47abef6):</p><pre>TAP version 13
+# Manifest identity, scope and start ./ ./ ./
+# Manifest identity, scope and start ./ ./ ./play/
+# Local build opens START at root online and offline
+# 1440 star-raiders-3ea03dcf4536 → [
+#   &#x27;star-raiders-69776be2043f&#x27;,
+#   6,
+#   1440,
+#   [
+#     &#x27;/&#x27;,
+#     &#x27;/play/&#x27;,
+#     &#x27;/assets/index-BDqVdWxt.js&#x27;,
+#     &#x27;/assets/index-D7nb4Wfm.css&#x27;,
+#     &#x27;/favicon.svg&#x27;,
+#     &#x27;/icons/apple-touch-icon.png&#x27;,
+#     &#x27;/icons/icon-192.png&#x27;,
+#     &#x27;/icons/icon-512.png&#x27;,
+#     &#x27;/icons/maskable-512.png&#x27;,
+#     &#x27;/manifest.webmanifest&#x27;
+#   ]
+# ]
+# 1440 Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell
+# 390 star-raiders-3ea03dcf4536 → [
+#   &#x27;star-raiders-69776be2043f&#x27;,
+#   6,
+#   390,
+#   [
+#     &#x27;/&#x27;,
+#     &#x27;/play/&#x27;,
+#     &#x27;/assets/index-BDqVdWxt.js&#x27;,
+#     &#x27;/assets/index-D7nb4Wfm.css&#x27;,
+#     &#x27;/favicon.svg&#x27;,
+#     &#x27;/icons/apple-touch-icon.png&#x27;,
+#     &#x27;/icons/icon-192.png&#x27;,
+#     &#x27;/icons/icon-512.png&#x27;,
+#     &#x27;/icons/maskable-512.png&#x27;,
+#     &#x27;/manifest.webmanifest&#x27;
+#   ]
+# ]
+# 390 Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell
+# 820 star-raiders-3ea03dcf4536 → [
+#   &#x27;star-raiders-69776be2043f&#x27;,
+#   6,
+#   820,
+#   [
+#     &#x27;/&#x27;,
+#     &#x27;/play/&#x27;,
+#     &#x27;/assets/index-BDqVdWxt.js&#x27;,
+#     &#x27;/assets/index-D7nb4Wfm.css&#x27;,
+#     &#x27;/favicon.svg&#x27;,
+#     &#x27;/icons/apple-touch-icon.png&#x27;,
+#     &#x27;/icons/icon-192.png&#x27;,
+#     &#x27;/icons/icon-512.png&#x27;,
+#     &#x27;/icons/maskable-512.png&#x27;,
+#     &#x27;/manifest.webmanifest&#x27;
+#   ]
+# ]
+# 820 Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell
+# Subtest: installed game, site upgrade, Play and offline return
+ok 1 - installed game, site upgrade, Play and offline return
+  ---
+  duration_ms: 11617.775167
+  type: &#x27;test&#x27;
+  ...
+# Full screen, desktop → /
+# Full screen, touch → /play/
+# Subtest: full screen: a desktop reader keeps the article, a touch home-screen app opens the game
+ok 2 - full screen: a desktop reader keeps the article, a touch home-screen app opens the game
+  ---
+  duration_ms: 2538.203167
+  type: &#x27;test&#x27;
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 14413.293209
+</pre><p>Site check, upgrading a cached copy of the current live release (bb82a45):</p><pre>TAP version 13
+# Manifest identity, scope and start ./ ./ ./
+# Manifest identity, scope and start ./ ./ ./play/
+# Local build opens START at root online and offline
+# 1440 star-raiders-aa62010141ae → [
+#   &#x27;star-raiders-69776be2043f&#x27;,
+#   6,
+#   1440,
+#   [
+#     &#x27;/&#x27;,
+#     &#x27;/play/&#x27;,
+#     &#x27;/assets/index-BDqVdWxt.js&#x27;,
+#     &#x27;/assets/index-D7nb4Wfm.css&#x27;,
+#     &#x27;/favicon.svg&#x27;,
+#     &#x27;/icons/apple-touch-icon.png&#x27;,
+#     &#x27;/icons/icon-192.png&#x27;,
+#     &#x27;/icons/icon-512.png&#x27;,
+#     &#x27;/icons/maskable-512.png&#x27;,
+#     &#x27;/manifest.webmanifest&#x27;
+#   ]
+# ]
+# 1440 Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell
+# 390 star-raiders-aa62010141ae → [
+#   &#x27;star-raiders-69776be2043f&#x27;,
+#   6,
+#   390,
+#   [
+#     &#x27;/&#x27;,
+#     &#x27;/play/&#x27;,
+#     &#x27;/assets/index-BDqVdWxt.js&#x27;,
+#     &#x27;/assets/index-D7nb4Wfm.css&#x27;,
+#     &#x27;/favicon.svg&#x27;,
+#     &#x27;/icons/apple-touch-icon.png&#x27;,
+#     &#x27;/icons/icon-192.png&#x27;,
+#     &#x27;/icons/icon-512.png&#x27;,
+#     &#x27;/icons/maskable-512.png&#x27;,
+#     &#x27;/manifest.webmanifest&#x27;
+#   ]
+# ]
+# 390 Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell
+# 820 star-raiders-aa62010141ae → [
+#   &#x27;star-raiders-69776be2043f&#x27;,
+#   6,
+#   820,
+#   [
+#     &#x27;/&#x27;,
+#     &#x27;/play/&#x27;,
+#     &#x27;/assets/index-BDqVdWxt.js&#x27;,
+#     &#x27;/assets/index-D7nb4Wfm.css&#x27;,
+#     &#x27;/favicon.svg&#x27;,
+#     &#x27;/icons/apple-touch-icon.png&#x27;,
+#     &#x27;/icons/icon-192.png&#x27;,
+#     &#x27;/icons/icon-512.png&#x27;,
+#     &#x27;/icons/maskable-512.png&#x27;,
+#     &#x27;/manifest.webmanifest&#x27;
+#   ]
+# ]
+# 820 Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell
+# Subtest: installed game, site upgrade, Play and offline return
+ok 1 - installed game, site upgrade, Play and offline return
+  ---
+  duration_ms: 11610.845875
+  type: &#x27;test&#x27;
+  ...
+# Full screen, desktop → /
+# Full screen, touch → /play/
+# Subtest: full screen: a desktop reader keeps the article, a touch home-screen app opens the game
+ok 2 - full screen: a desktop reader keeps the article, a touch home-screen app opens the game
+  ---
+  duration_ms: 2544.320417
+  type: &#x27;test&#x27;
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 14415.568584
+</pre>
+<p>Pixel Fold, real device, inner and outer screens: article, clip, Play, START, FIRE, chart and Back passed. Its installed app still opens the game from the local server, and matches the new redirect rule. The iPad itself was not launched: its rule (navigator.standalone) is unchanged, and an iPad-size WebKit run with that flag set opened the game from both builds.</p>
