@@ -8,10 +8,10 @@ a:focus-visible, video:focus-visible { outline: 3px solid white; outline-offset:
 .skip:focus { top: 0 }
 header, .intro, footer { width: min(1160px, 89%); margin: auto; display: flex; align-items: center; justify-content: space-between }
 header { padding: 25px 0; border-bottom: 1px solid var(--rule) }
-header img { width: clamp(145px, 24vw, 262px) }
+header img { width: 376px }
 nav, .tag, b, dt, .scope figcaption, footer { font: bold 13px/1.5 ui-monospace, monospace }
 nav { display: flex; gap: 2em }
-nav a { color: #cfdae5; text-decoration: none }
+nav a { padding: .75em 0; color: #cfdae5; text-decoration: none }
 .intro { padding: clamp(55px, 7vw, 98px) 0; gap: 4% }
 .intro > div { flex: 1 }
 .tag, b, dt, .scope figcaption { color: var(--mint); text-transform: uppercase; letter-spacing: .11em }
@@ -25,7 +25,7 @@ p, dd { color: #c1ccd8 }
 .play::before { content: ''; border: 8px solid transparent; border-left: 13px solid; border-right: none }
 .play:hover { background: #ffba75; color: black }
 figure { margin: 2.4em 0 }
-img, video { display: block; max-width: 100%; height: auto; image-rendering: pixelated }
+img, video { display: block; max-width: 100%; height: auto }
 figure img, video { width: 100% }
 figcaption { color: #a3b4c5; margin-top: 14px; font-size: 15px; line-height: 1.5 }
 .scope { width: 46%; margin: 0; background: black; border: 1px solid #344657; padding: 4% 0 0 }
@@ -45,15 +45,16 @@ b { display: block; padding-bottom: 10px; font-size: 12px }
 .labels { display: grid; grid-template-columns: 1fr 1fr; text-align: center }
 .pair div:first-child b, .labels b:first-child { color: var(--orange) }
 footer { padding: 32px 0; gap: 2em; color: #acbac9 }
-footer a { flex-shrink: 0 }
+footer a { flex-shrink: 0; padding: .6em 0 }
 @media (max-width: 760px) {
   body { font-size: 17px }
-  header { flex-wrap: wrap; padding: 18px 0; gap: 16px }
+  header { flex-wrap: wrap; padding: 20px 0 8px; gap: 8px 16px }
+  header img { width: 282px }
   nav { gap: 1.2em }
   .intro { display: block; max-width: 560px; padding: 38px 0 }
   .scope { margin-top: 36px; width: 100%; padding: 0 }
   .scope img { max-height: 230px; object-fit: contain }
-  .scope figcaption { margin: 0; font-size: 11px; padding: 11px 0 }
+  .scope figcaption { margin: 0; font-size: 12px; padding: 11px 0 }
   h1 { font-size: min(13.2vw, 72px) }
   section { padding: 46px 0 }
   dl { display: block }
@@ -62,6 +63,6 @@ footer a { flex-shrink: 0 }
 }
 @media (max-width: 465px) {
   nav { width: 100%; justify-content: space-between }
-  .tag, b { font-size: 11px }
+  .tag, b { font-size: 12px }
   footer { display: grid; gap: 12px }
 }
