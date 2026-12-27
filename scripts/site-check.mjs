@@ -1,4 +1,4 @@
-// node --test scripts/site-check.mjs with OLD_DIST (previous release), LOCAL_DIST
+// node --test scripts/site-check.mjs with OLD_DIST (previous release, game or article at /), LOCAL_DIST
 // (npm run build), and dist/ (VERCEL=1 npm run build). Set SHOTS for evidence.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,7 +59,7 @@ test('installed game, site upgrade, Play and offline return', async t => {
     };
     root = process.env.OLD_DIST;
     await page.goto(origin);
-    await page.waitForSelector('.start-btn');
+    await page.waitForSelector('.start-btn, article');
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     const old = await page.evaluate(() => caches.keys());
     assert.equal(old.length, 1);
@@ -127,6 +127,45 @@ test('installed game, site upgrade, Play and offline return', async t => {
     await page.waitForSelector('article');
     assert.deepEqual(errors, []);
     console.log(width, 'Play → reload → START, FIRE, chart → back to article → offline mission → offline article shell');
+    await context.close();
+  }
+});
+
+test('full screen: a desktop reader keeps the article, a touch home-screen app opens the game', async t => {
+  const server = createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    try {
+      const body = readFileSync(join('dist', pathname.endsWith('/') ? pathname + 'index.html' : pathname));
+      res.writeHead(200, { 'Content-Type': types[extname(pathname)] ?? 'text/html' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  // Full Chromium: the headless shell never reports display-mode: fullscreen.
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--mute-audio'] });
+  t.after(() => browser.close());
+  for (const [touch, path] of [[false, '/'], [true, '/play/']]) {
+    const context = await browser.newContext({ viewport: null });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    if (touch) {
+      // Stand in for a phone's pointer: only the answer to (pointer: coarse) changes.
+      await page.addInitScript(() => {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = q => real(q.replaceAll('(pointer: coarse)', '(min-width: 0px)'));
+      });
+    }
+    const { windowId } = await cdp.send('Browser.getWindowForTarget');
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'fullscreen' } });
+    await page.waitForFunction(() => matchMedia('(display-mode: fullscreen)').matches);
+    await page.goto(origin);
+    await page.waitForSelector(touch ? '.start-btn' : 'article');
+    await page.waitForTimeout(500);
+    assert.equal(new URL(page.url()).pathname, path);
+    console.log('Full screen,', touch ? 'touch' : 'desktop', '→', path);
     await context.close();
   }
 });
